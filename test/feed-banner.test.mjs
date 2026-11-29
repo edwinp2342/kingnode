@@ -76,3 +76,32 @@ test("app: closeReadStaleness judges the Data health row by session — Friday's
   // anomalyStaleness now carries the session label the Data health row prints
   assert.equal(appFn("anomalyStaleness")({ date: "2026-11-19" }, "2026-11-27").label, "Thu, Nov 19");
 });
+
+test("app: chainStaleness judges the Chain row by session — the outage's nine-day-old chain is red, Friday's chain is current all weekend; minsLabel reads as a person does", () => {
+  const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8"); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const fn = name => { const i = js.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} lives in app.html`); let j = js.indexOf("{", i), depth = 0; for (; j < js.length; j++) { if (js[j] === "{") depth++; else if (js[j] === "}") { depth--; if (!depth) break; } } return js.slice(i, j + 1); };
+  const line = start => { const i = js.indexOf(start); assert.ok(i >= 0, `${start} lives in app.html`); return js.slice(i, js.indexOf("\n", i)); };
+  const ctx = { Math, Date, Intl, String }; vm.createContext(ctx);
+  vm.runInContext([line("const NYSE_HOLIDAYS ="), fn("marketDate"), fn("prevTradingDay"), fn("anomalyStaleness"), fn("tapeSessionDate"), fn("chainStaleness"), fn("minsLabel")].join("\n")
+    + "\nthis.o = { chainStaleness, minsLabel };", ctx);
+  const { chainStaleness, minsLabel } = ctx.o; const et = (d, h, m) => Date.UTC(2026, 10, d, h + 5, m); // November: ET + 5h = UTC
+  const outageChain = 1795126910301; // scan.json's chainAt: Thu 2026-11-19 5:15 PM ET, the last chain Cboe served
+  // Sunday 2026-11-29 00:15 ET: the tape's session is Friday, the chain is Thursday's — stale, 8 days, and the note names the session
+  const st = chainStaleness(outageChain, et(29, 0, 15)); assert.ok(st, "a chain from before the last session is stale");
+  assert.equal(st.date, "2026-11-19"); assert.equal(st.session, "2026-11-27"); assert.equal(st.days, 8); assert.equal(st.label, "Thu, Nov 19");
+  assert.match(st.note, /Thu, Nov 19 session's chain — 8 days behind/);
+  // Friday 11-20 at 9:35: Thursday's chain is simply the last one — the first refresh after the open rewrites it; by 9:55 it is a session behind
+  assert.equal(chainStaleness(outageChain, et(20, 9, 35)), null);
+  assert.match(chainStaleness(outageChain, et(20, 9, 55)).note, /a session behind/);
+  // the ordinary weekend: a chain written at Friday's 3:55 PM is current on Saturday, Sunday and Monday before the open
+  const fridayChain = et(27, 12, 55); // the half day's last chain
+  assert.equal(chainStaleness(fridayChain, et(28, 10, 0)), null); assert.equal(chainStaleness(fridayChain, et(30, 9, 0)), null);
+  assert.ok(chainStaleness(fridayChain, et(30, 10, 30)), "Monday mid-morning on Friday's chain is stale");
+  // a chain written after the close belongs to that session: Thursday 5:15 PM over Thursday's session is current
+  assert.equal(chainStaleness(outageChain, et(19, 20, 0)), null);
+  // nothing to judge → nothing said
+  assert.equal(chainStaleness(null), null); assert.equal(chainStaleness(0), null); assert.equal(chainStaleness(NaN), null);
+  // minutes as a person reads them
+  assert.equal(minsLabel(45), "45m"); assert.equal(minsLabel(89), "89m"); assert.equal(minsLabel(200), "3h 20m"); assert.equal(minsLabel(2115), "35h 15m");
+  assert.equal(minsLabel(13379), "9.3d"); assert.equal(minsLabel(null), "—"); assert.equal(minsLabel(NaN), "—"); assert.equal(minsLabel(0), "0m");
+});
