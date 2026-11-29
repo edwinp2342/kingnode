@@ -46,6 +46,35 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-11-29 — scheduled run 17
+- Checked: 71 tests and smoke green before changes (no commits or issues from Edwin since run 16; the checkout was on a detached HEAD with a
+  stale local `main` — moved `main` to HEAD and checked it out, so a plain `git push origin main` works again). Feed loop in progress on
+  `e26eeeb` (run 46208252217, overnight cadence, cycle 25, index.json 4.9 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5070/5070, 0 429s,
+  symbols 11417/5070 optionable with 182 new listings, macro hourly ok; the three cancelled runs before it are the 5.5-hour handoffs). Sunday: close-read.json
+  is still Friday's 12:58 final (BUY C +22, hit at +0.243%, provisional — Friday's pair settles `official` on Monday's premarket quote, as designed);
+  close-reads.json record 2/6 on the calls, which matches the rows by hand (C 0/4, B 1/1, D 1/1). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP
+  the most-named at 3). hist 77/77, oldest 3.27 days (the weekly refresh is Tuesday's). macro (EFFR 3.88% on 11-25, yields 4/4 with 10y 4.936, BLS Oct
+  CPI 337.476 / unemployment 4.1 / payrolls +165k, `yoy13` 4.08) ok. breadth `day: 2026-11-27`, 38 points. scan 337 rows, `at` 11-19 (frozen); chainAt
+  222.8 h old, `fail` is the tier-B dozen `cb:*:http 403` — the Cboe outage's tenth calendar day, no decision on the Backlog proposal yet. Rendered
+  app.html headlessly against a shallow clone of the data branch served as `data/` (every one of the 22 tabs, Book and Brief too: no page errors,
+  `__knErrors` empty).
+- Found 1 (app): **the Data health Chain row was green with "13379m old" on the nine-day-old Cboe chain** — its rule was `!S.demo`, so the one row
+  that would show the outage hurting the walls, flip and expected move never went red; Ava's `data_status` carried only `ageMin`. Quote age read "2115m".
+- Fixed: `chainStaleness(chainT, t)` in app.html judges the chain by session like the tape and the closing read (current while it is the current
+  session's — the last session's before the open or in its first twenty minutes — red from an earlier session, naming it: "the Thu, Nov 19 session's");
+  `dataStatusFor().chain.stale` carries the same object and the note tells Ava to say so before quoting walls, flip or expected move; `minsLabel`
+  prints the Chain and Quote age minutes as 45m · 3h 20m · 9.3d. New test in test/feed-banner.test.mjs (the outage chain on Sunday = 8 days behind;
+  9:35 vs 9:55 on 11-20; Friday's half-day chain current Saturday through Monday's open; a post-close chain over its own session; minsLabel).
+  Rendered the Data status card headlessly with tonight's real files: Chain "cboe-delayed · snapshot · 5214 contracts · 9.3d old · 15-min delayed · the
+  Thu, Nov 19 session's" in red, Quote age "35h 17m · close print", the Closing read and Suspicious flow rows as last night; no page errors. README (Data
+  health line, test count 72), docs/LAB.md. App v66 (KN_VERSION, sw.js CACHE, index.html). Commit e3f45a0.
+- State: 72 tests green, smoke clean; feed code unchanged, loop left running; preview artifact republished (version 37; the 94 bundled snapshot files
+  from Edwin's 11-27 publish left in place and listed intact — the local render tonight loaded the same `data/` layout under v66 without errors). No
+  backlog item taken — the Chain row was the night's one change.
+- Not verified: github.io (unreachable from here); the Chain row on a live trading day (the 9:50 flip to red when a chain is missing, and the muted
+  ">30 min in regular hours" state, are unit-tested only); whether the preview's `claudeusercontent.com` host path still loads the bundled files under v66
+  (only the local same-origin path was rendered).
+
 ### 2026-11-28 — scheduled run 16
 - Checked: 70 tests and smoke green before changes (Edwin's two daytime commits on 11-27 — v63 bundled-snapshot host detection, v64 Ava
   freshness/record/transcript — came with 3 new tests and pass). Feed loop in progress on `200a2fe` (run 46101039889, overnight cadence,
