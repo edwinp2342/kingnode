@@ -1,10 +1,12 @@
 name: market data feed
 # Each dispatched run is a 5.5-hour snapshot loop that dispatches its own successor a few minutes before it ends, so the feed
 # keeps itself alive (24/5, slow heartbeat when the market is closed). The hourly cron is only a watchdog: it checks the feed
-# and dispatches a loop when nothing has been written for ten minutes. GitHub skips scheduled runs freely, so nothing depends on it.
+# and dispatches a loop when nothing has been written for longer than the loop's own cadence allows (scripts/watchdog.mjs). It runs
+# every hour of every day — a runner lost on a Sunday afternoon (2026-11-29) left the feed dark for ten hours under the old weekday-only
+# schedule — at :17 rather than on the hour, when GitHub drops the most scheduled runs. GitHub skips scheduled runs freely, so nothing depends on it.
 on:
   schedule:
-    - cron: "0 8-23 * * 1-5"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       loop_minutes:
