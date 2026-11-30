@@ -46,6 +46,28 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-11-30 — scheduled run 18
+- Checked: 72 tests and smoke green before changes (no commits or issues from Edwin since run 17). **The feed was down.** index.json was 619 minutes
+  old at 00:10 ET: run 46287957416 (dispatched 12:08 ET Sunday on `9493c0d`) ended `failure` at 14:42 ET with its loop step still `in_progress` and no
+  log uploaded — the runner was lost, not the code (the last write was 13:51 ET, cycle 10, fast 77/77, sweep 5070/5070, 0 429s, macro ok). Nothing
+  restarted it: the loop's successor is dispatched only by a living loop, and the cron watchdog ran `0 8-23 * * 1-5` — weekdays only — so the first
+  tick that could have helped was Monday 03:00 ET. Sunday, so close-read.json is still Friday's 12:58 final (BUY C +22, hit at +0.243%, provisional —
+  Friday's pair settles `official` on Monday's premarket quote, as designed); record 2/6. anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3).
+  hist 77/77, oldest 4.28 days. macro (EFFR 3.88% on 11-25, yields 4/4 with 10y 4.936, BLS Oct, `yoy13` 4.08) ok. breadth `day: 2026-11-27`, 38 points.
+  scan 337 rows, `at` 11-19 (frozen); chainAt 246.8 h old, `fail` the tier-B dozen `cb:*:http 403` — the Cboe outage's eleventh calendar day, no decision
+  on the Backlog proposal yet.
+- Done first: redispatched the loop at 00:11 ET (run 46357915762, loop_minutes 330) — writing by 00:14 (cycle 2, overnight phase, fast 77/77, `chainAt`
+  inherited from scan.json). Notification pushed.
+- Fixed (feed, watchdog): `data.yml` cron is now `17 * * * *` (every hour, every day, off the top of the hour); `scripts/watchdog.mjs` exports
+  `feedAge` / `feedIsStale` / `staleAfterMin` and judges staleness by index.json's `next` — stale after max(10, next + 5) minutes, so the weekend's
+  10-minute heartbeat (a healthy 10.8-minute age was seen on 11-26) no longer risks a spurious restart while a vanished runner is caught at the next
+  tick on any day. New test/watchdog.test.mjs (both cadences, the fast-tick timestamp, no index, the real 11-29 numbers). README (feed paragraph, test
+  count 73), docs/LAB.md. Commit 83814f8. The loop itself (snapshot.mjs) is unchanged, so the redispatched run was left to hand off on its own;
+  the new schedule applies from `main` at once.
+- State: 73 tests green, smoke clean; app.html unchanged (still v66), no preview republish; feed loop running on 46357915762.
+- Not verified: github.io (unreachable from here); the new cron actually firing on a weekend (GitHub skipped most weekday ticks too — ~2 of 16 a day
+  ran last week); the watchdog's first "stale after 15 min" log line on a real closed-phase tick; Friday's close settling `official` on Monday.
+
 ### 2026-11-29 — scheduled run 17
 - Checked: 71 tests and smoke green before changes (no commits or issues from Edwin since run 16; the checkout was on a detached HEAD with a
   stale local `main` — moved `main` to HEAD and checked it out, so a plain `git push origin main` works again). Feed loop in progress on
