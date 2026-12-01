@@ -53,4 +53,7 @@ jobs:
           TRADIER_TOKEN: ${{ secrets.TRADIER_TOKEN }}
           TRADIER_ENV: ${{ vars.TRADIER_ENV }}
           POLYGON_KEY: ${{ secrets.POLYGON_KEY }}
+          # optional: more names for the Lab's ten-year daily history (data/hist), on top of the core list. Repo variable HIST_SYMBOLS, a
+          # comma-separated list (e.g. "PLTR,COIN,MSTR"); ~137 KB per name on the data branch, fetched in the same weekly batches; unset = core only.
+          HIST_SYMBOLS: ${{ vars.HIST_SYMBOLS }}
         run: node scripts/snapshot.mjs

@@ -20,7 +20,7 @@ build directive asked for — what exists, how it is wired, what it can claim, w
 | Fundamentals / SEC | **partial** | insider filings only; no financial statements |
 | Macro | **working** | BLS, NY Fed, Treasury readings + verified release calendar; FRED optional with a key |
 | Trading / execution | **never** | by design |
-| Tests | **working** | 73 node tests + a headless-browser smoke run |
+| Tests | **working** | 74 node tests + a headless-browser smoke run |
 
 Integration map: `scripts/lab.mjs` (engine, ESM, no imports) → inlined into `app.html` by `scripts/inline-lab.mjs` as `window.KNLab`
 (the test suite fails if the inline copy is stale) → used by the Lab tab (`viewLab`, `labBuilder`, `labResults`, `labJournalView`)
@@ -89,7 +89,7 @@ made; the benchmark table above is what can be verified today.
 |---|---|---|
 | **1 — Research foundation** (done, v51) | history job, engine, Lab tab, journal, Ava tools, tests | 50 tests green; a real question runs end to end on feed data and is saved |
 | 2 — Journal depth | tags/projects (done, v55), notebook-style notes with embedded results, Ava retrieving "my NVDA thesis from last month" across entries, export to PDF | search by tag; Ava answers a journal question with citations to entries |
-| 3 — Wider data | ten-year history for every optionable name in weekly batches (≈ 800 MB on the data branch — needs a size decision), FRED series as features (rates, CPI) once a key is set, breadth history as a feature | a macro-conditioned study runs ("momentum when CPI > 4%") |
+| 3 — Wider data | ten-year history for more names in weekly batches — measured 2026-12-01: 137 KB per name, the 78 on hand are 11 MB of a 14.5 MB repo (the data branch is one force-pushed commit), so the whole chain list (337) is ≈ 46 MB and every optionable name (≈ 5,070) ≈ 700 MB; the first step needs no code: the repo variable `HIST_SYMBOLS` (comma-separated, wired through `data.yml`) adds names to the weekly batches — FRED series as features (rates, CPI) once a key is set, breadth history as a feature | a macro-conditioned study runs ("momentum when CPI > 4%") |
 | 4 — Positioning-conditioned research | levels history ≥ 6 months → the put-wall template and regime filters have a sample; closing-read grades and anomaly grades as features | ≥ 100 events in a positioning study |
 | 5 — Options research | historical options data is the gate: ORATS/Polygon options history ($200–300/month) or a cheaper end-of-day source; then vertical/straddle backtests with real prices, never derived from stock moves | an options backtest cites its data source and spread assumptions |
 | 6 — Code mode | Pyodide (Python in the browser) with pandas/numpy, the Lab's data frames pre-loaded, no network; Ava writes Python only here, results shown next to the spec engine's | a notebook cell runs offline in the browser with resource limits |

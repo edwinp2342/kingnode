@@ -33,3 +33,16 @@ test("refreshHistory fetches what is missing or stale in batches, records the in
   const r5 = await refreshHistory({ syms: ["FFF"], dir, maxPerRun: 5, spacingMs: 0, fetchImpl: fakeFetch({ n: 10 }), log: m => log.push(m) }); assert.equal(r5.failed, 1); assert.match(log.at(-1), /short history/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("the feed workflow hands the HIST_SYMBOLS repo variable to the snapshot loop, which reads it as extra history names", () => {
+  const wf = fs.readFileSync(new URL("../.github/workflows/data.yml", import.meta.url), "utf8");
+  const snapshotStep = wf.slice(wf.indexOf("run: node scripts/watchdog.mjs"), wf.indexOf("run: node scripts/snapshot.mjs"));
+  assert.match(snapshotStep, /^\s+HIST_SYMBOLS: \$\{\{ vars\.HIST_SYMBOLS \}\}\s*$/m, "the env block of the snapshot step passes vars.HIST_SYMBOLS");
+  const src = fs.readFileSync(new URL("../scripts/snapshot.mjs", import.meta.url), "utf8");
+  const line = src.split("\n").find(l => l.includes("const HIST_SYMS"));
+  assert.ok(line && line.includes("process.env.HIST_SYMBOLS"), "snapshot.mjs builds HIST_SYMS from HIST_SYMBOLS");
+  // the parse on that line: comma-separated, trimmed, upper-cased, blanks dropped, deduped against the core list
+  const parse = new Function("LIVE_SYMS", "env", "const process = { env }; return " + line.slice(line.indexOf("[...new Set("), line.indexOf("])]") + 3) + ";");
+  assert.deepEqual(parse(["SPY", "AAPL"], { HIST_SYMBOLS: " pltr, coin ,AAPL,,mstr " }), ["SPY", "AAPL", "XSP", "PLTR", "COIN", "MSTR"]);
+  assert.deepEqual(parse(["SPY"], {}), ["SPY", "XSP"], "unset means the core list only");
+});
