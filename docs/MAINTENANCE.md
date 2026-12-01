@@ -27,7 +27,11 @@ most one small improvement from the backlog when everything is clean. Each run a
 - Say plainly in the entry what was not checked or could not be verified.
 
 ## Backlog (pick at most one per clean night)
-- Lab: ten-year history for the rest of the chain list once the data-branch size is settled (see docs/LAB.md milestone 3).
+- Lab: ten-year history for the rest of the chain list (see docs/LAB.md milestone 3). Size settled 2026-12-01: 137 KB a name, 46 MB for the
+  whole chain list on a 14.5 MB repo — fine. Since 2026-12-01 the repo variable `HIST_SYMBOLS` (Settings → Secrets and variables → Actions →
+  Variables; comma-separated) adds names without a code change; the tier-B list is re-picked from the sweep every 15 minutes, so a static
+  list of the names Edwin researches most is the sane first step. Making the feed follow the tier-B list on its own is a feed change for a
+  night when Edwin says so.
 - Suspicious flow: per-sector roll-up (which sectors are drawing the money today).
 - Macro tab: FRED series as Lab features once a FRED key is configured.
 - Docs: keep README's feature list and test counts current.
@@ -45,6 +49,35 @@ most one small improvement from the backlog when everything is clean. Each run a
   the card then sums premium by sector. Two nights' work (feed + app), not one.
 
 ## Entries
+
+### 2026-12-01 — scheduled run 19
+- Checked: 73 tests and smoke green before changes (no commits or issues from Edwin since run 18). Feed loop in progress on `10d7f50` (run
+  46564943052, overnight cadence, cycle 104, index.json 1.4 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5067/5067, 0 429s, symbols
+  11415/5067 optionable with 183 new listings, macro hourly ok; the cancelled runs before it are the 5.5-hour handoffs — the restart from run 18
+  handed off cleanly). The new hourly watchdog cron fired once on Monday (17:07 UTC, 13 s, success, feed judged healthy) — GitHub skipped the other
+  ~18 ticks, same as before the change; one tick a day still beats the weekday-only schedule, nothing to fix in code. Monday was a session:
+  close-read.json is the 15:58 final (v2, BUY A +61, $1.82B net on $36.61B core, $18.19B on $105.07B market, SPY 734.64 → 731.67 at 16:03,
+  −0.404%, miss; the 15:50 call was BUY C +39, also a miss at −0.345%; gamma stale as expected). Friday's half-day pair now carries `official: true`
+  (728.68, verdicts unchanged) — last night's unverified item. Record 2/7 on the calls (C 0/5, B 1/1, D 1/1), matches the rows by hand. Worth a
+  look by Edwin, not a bug: the four 15:58 finals graded A (11-12, 11-20, 11-25, 11-30) are 0/4. anomalies.json 2026-11-19 (frozen, 9 A / 31 B,
+  XLP 3). hist 77/77, oldest 5.27 days (the weekly refresh is due during 12-01). macro (EFFR 3.88% on 11-27, yields 4/4 with 10y 4.923 vs prev
+  4.936, BLS Oct, `yoy13` 4.08) ok. breadth `day: 2026-11-30`, 69 points. scan 337 rows, `at` 11-19 (frozen); chainAt 270.8 h old, `fail` the
+  tier-B dozen `cb:*:http 403` + `b:ROKU` — the Cboe outage's twelfth calendar day, no decision on the Backlog proposal yet. Rendered app.html
+  headlessly against a shallow clone of tonight's data branch served as `data/`: all 22 tabs, no page errors, `__knErrors` empty; the Data status
+  card reads Chain "11.3d old · the Thu, Nov 19 session's" in red, Closing read "2026-11-30 · 15:58 BUY A ✗", Suspicious flow stale, as designed.
+  Holiday and half-day tables (feed and app) carry 12-24 / 12-25 and all of 2027; the static macro calendar runs through January 2027 (jobs
+  report 01-08, FOMC 01-27) and then only the FOMC dates — the BLS/BEA 2027 schedules are a docs/app refresh for a night in December.
+- Found: nothing broken.
+- Improved (backlog, Lab history): the data-branch size question is settled — 137 KB a name, the 78 on hand are 11 MB of a 14.5 MB repo (the
+  branch is one force-pushed commit), the whole chain list ≈ 46 MB, every optionable name ≈ 700 MB. `data.yml` now passes the repo variable
+  `HIST_SYMBOLS` (comma-separated) to the snapshot loop, which already read it, so the Lab's ten-year list grows without a code change — the
+  same pattern as `DATA_PROVIDER`. New test in test/history.test.mjs (the workflow wiring, and the parse: trim, upper-case, blanks dropped,
+  deduped against the core list, unset = core only). README (history line, test count 74), docs/LAB.md (milestone 3 numbers), the Backlog item
+  above. Commit ef22c39. scripts/*.mjs unchanged, so the loop was left running; the workflow change applies at the next handoff (~03:30 ET).
+- State: 74 tests green, smoke clean; app.html unchanged (still v66), no preview republish; feed loop running on 46564943052.
+- Not verified: github.io (unreachable from here); `HIST_SYMBOLS` on a real run (the variable is unset, so the next handoff behaves exactly as
+  before — set it and check hist/index.json's `n` the night after); the hist weekly refresh (due today — check tomorrow that the oldest age fell);
+  the watchdog cron on a weekend (first chance 12-05/12-06).
 
 ### 2026-11-30 — scheduled run 18
 - Checked: 72 tests and smoke green before changes (no commits or issues from Edwin since run 17). **The feed was down.** index.json was 619 minutes
