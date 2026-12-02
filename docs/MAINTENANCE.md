@@ -50,6 +50,33 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-02 — scheduled run 20
+- Checked: 74 tests and smoke green before changes (no commits or issues from Edwin since run 19). Feed loop in progress on `a7475e1` (run
+  46781287877, overnight cadence, cycle 216, index.json 1.5 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5051/5051, 0 429s, symbols
+  11416/5051 optionable with 190 new listings, macro hourly ok; the three cancelled runs before it are the 5.5-hour handoffs; the hourly watchdog
+  cron fired once on Tuesday at 02:46 ET, 13 s, success). Tuesday was a session: close-read.json is the 15:58 final (v2, BALANCED D +6, −$1.40B net
+  on $30.49B core, −$2.43B on $97.15B market, SPY 738.88 → 738.95 at 16:03, +0.009% flat, hit; the 15:50 call was BUY C +35, a miss at −0.151%;
+  gamma stale as expected). Monday's pair now carries `official: true` (731.66 vs the 731.67 provisional, verdicts unchanged). Record 2/8 (C 0/6,
+  B 1/1, D 1/1), matches the rows. anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 6.27 days — last night's "refresh due
+  12-01" was a day early: the refresh ran 11-25 ~17:40 ET and `maxAgeDays = 7` makes it due this afternoon, so check tomorrow that the oldest age
+  fell. macro (EFFR 3.89% on 11-30, yields 4/4 with 10y 5.054 vs prev 4.923, 30y 5.415, BLS Oct, `yoy13` 4.08) ok. breadth `day: 2026-12-01`,
+  69 points. scan 337 rows, `at` 11-19 (frozen); chainAt 294.8 h old, `fail` the tier-B dozen `cb:*:http 403` + `b:ROKU` — the Cboe outage's
+  thirteenth calendar day, no decision on the Backlog proposal yet.
+- Found: nothing broken.
+- Improved (the December calendar refresh flagged on 12-01): the static macro calendar ended at the January jobs report and the FOMC dates. It now
+  carries January–March 2027 from the publishers' own 2027 schedules (bls.gov/schedule/2027 — cross-checked against the empsit and cpi release
+  pages — and bea.gov/news/schedule/next-year, both read tonight): jobs 01-08 / 02-05 / 03-05, CPI + real earnings 01-13 / 02-11 / 03-10, PPI, JOLTS,
+  import/export prices, productivity, ECI, trade balance, GDP + PCE on one day (01-28 advance, 02-25 second, 03-31 third), MLK / Presidents' / Good
+  Friday closures, the January and February opex Fridays and March 19 quad witching — in `data-static/macro-calendar.json` (`verified` 2026-12-02)
+  for the feed and in app.html's `MACRO_CAL` for the built-in copy. New test in test/macro.test.mjs: the two copies agree entry for entry (they did
+  already for 2026), the Q1 dates are the publishers', no weekend, sorted. Rendered the Calendar tab headlessly with the clock at 2027-01-04: the
+  new rows show, no page errors. README (calendar line, test count 75), docs/LAB.md. App v67 (KN_VERSION, sw.js CACHE, index.html). Commit 55e09b4.
+- State: 75 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running — the feed picks up the new calendar file at its next
+  handoff (~01:15 ET); preview artifact republished (version 38, the 94 bundled snapshot files left in place).
+- Not verified: github.io (unreachable from here); the hist weekly refresh (due during 12-02 — oldest age should drop under a day by tomorrow);
+  `HIST_SYMBOLS` on a real run (still unset); the watchdog cron on a weekend (first chance 12-05/12-06); April–December 2027 BLS/BEA dates are on the
+  same two pages and can go in the same way when the calendar nears March.
+
 ### 2026-12-01 — scheduled run 19
 - Checked: 73 tests and smoke green before changes (no commits or issues from Edwin since run 18). Feed loop in progress on `10d7f50` (run
   46564943052, overnight cadence, cycle 104, index.json 1.4 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5067/5067, 0 429s, symbols
