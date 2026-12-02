@@ -76,3 +76,27 @@ test("fetchMacro: every source answers; then every source fails and the file sti
     assert.ok(dark.releases.length > 20, "the verified calendar is always there");
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("the verified calendar runs through March 2027 on the publishers' dates, and the app's built-in copy matches the feed's", async () => {
+  const fs = await import("node:fs"); const vm = await import("node:vm");
+  const cal = JSON.parse(fs.readFileSync(new URL("../data-static/macro-calendar.json", import.meta.url), "utf8"));
+  const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8"); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const i = js.indexOf("const MACRO_CAL = ["); const j = js.indexOf("\n];", i); assert.ok(i >= 0 && j > i, "MACRO_CAL lives in app.html");
+  const app = vm.runInNewContext(js.slice(i + "const MACRO_CAL = ".length, j + 3));
+  const key = r => `${r.date} ${r.time} ${r.name}|${r.impact}|${r.src}`;
+  const appKeys = new Set(app.filter(r => r.src).map(key)); const feedKeys = new Set(cal.releases.map(key));
+  assert.deepEqual([...feedKeys].filter(k => !appKeys.has(k)), [], "every feed entry is in the app");
+  assert.deepEqual([...appKeys].filter(k => !feedKeys.has(k)), [], "every sourced app entry is in the feed");
+  // BLS 2027 schedule (bls.gov/schedule/2027) and BEA 2027 schedule (bea.gov/news/schedule/next-year), read 2026-12-02
+  const on = (date, re) => cal.releases.some(r => r.date === date && re.test(r.name));
+  for (const [d, re] of [["2027-01-08", /Employment Situation \(December\)/], ["2027-02-05", /Employment Situation \(January\)/], ["2027-03-05", /Employment Situation \(February\)/],
+    ["2027-01-13", /^CPI \(December\)/], ["2027-02-11", /^CPI \(January\)/], ["2027-03-10", /^CPI \(February\)/], ["2027-01-14", /^PPI \(December\)/],
+    ["2027-01-28", /GDP Q4 advance.*PCE inflation \(December\)/], ["2027-02-25", /GDP Q4 second.*PCE inflation \(January\)/], ["2027-03-31", /GDP Q4 third.*PCE inflation \(February\)/],
+    ["2027-01-05", /JOLTS.*\(November\)/], ["2027-03-30", /JOLTS.*\(February\)/], ["2027-01-15", /Monthly opex \(January\)/], ["2027-02-19", /Monthly opex \(February\)/], ["2027-03-19", /Quad witching/],
+    ["2027-01-18", /MLK/], ["2027-02-15", /Presidents/], ["2027-03-26", /Good Friday/]]) assert.ok(on(d, re), `${d} ${re}`);
+  assert.ok(!cal.releases.some(r => r.date === "2027-01-08" && r.src === "static"), "the January jobs report carries its BLS source now");
+  const last = cal.releases.filter(r => r.src !== "fed").map(r => r.date).sort().pop(); assert.ok(last >= "2027-03-31", `the non-FOMC calendar reaches ${last}`);
+  assert.ok(cal.releases.every((r, k, a) => k === 0 || a[k - 1].date <= r.date), "sorted by date");
+  assert.ok(cal.releases.every(r => new Date(r.date + "T12:00:00Z").getUTCDay() % 6 !== 0), "no release on a weekend");
+  assert.equal(cal.verified, "2026-12-02");
+});
