@@ -50,6 +50,36 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-03 — scheduled run 21
+- Checked: 75 tests and smoke green before changes (no commits or issues from Edwin since run 20). Feed loop in progress on `364c073` (run
+  47031405755, overnight cadence, cycle 59, index.json 0.7 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5061/5061, 0 429s, symbols
+  11420/5061 optionable with 197 new listings, macro hourly ok; the four cancelled runs before it are the 5.5-hour handoffs; the hourly watchdog
+  cron fired once on Wednesday at 00:52 ET, 15 s, success). Wednesday was a session: close-read.json is the 15:58 final (v2, SELL B −51, −$4.27B net
+  on $24.07B core, −$18.83B on $86.23B market, SPY 739.17 → 738.82 at 16:03, −0.047%, hit; the 15:50 call was SELL C −24, also a hit at −0.154%;
+  gamma stale as expected). Tuesday's pair now carries `official: true` (738.95 both ways, verdicts unchanged). Record 3/9 on the 15:50 calls
+  (C 1/7, B 1/1, D 1/1), matches the rows. anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 0.27 days — the weekly
+  refresh ran during 12-02 as last night's entry expected. macro (EFFR 3.89% on 12-01, yields 4/4 with 10y 5.076 vs prev 5.054, 30y 5.425, BLS
+  Oct, `yoy13` 4.08; the static calendar `verified 2026-12-02` is live on the feed, next rows jobless claims 12-03 and the jobs report 12-04) ok.
+  breadth `day: 2026-12-02`, 69 points. scan 337 rows, `at` 11-19 (frozen); chainAt 318.8 h old, `fail` the tier-B dozen `cb:*:http 403` +
+  `b:ROKU` — the Cboe outage's fourteenth calendar day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a shallow
+  clone of tonight's data branch served as `data/`: all 22 tabs, no page errors, `__knErrors` empty.
+- Found 1 (app): **the Data status "Market sweep" row was red — "5142 names · 13m ago · STALE" — on a healthy loop.** Its rule was a flat 12
+  minutes (`snapshotJson("market.json", 12)`), but the feed sweeps every 30 minutes overnight and every 10 pre/post (the row's own tooltip says so),
+  so the row and the Fresh tab's "Across the market … · STALE" header were red for 18 of every 30 overnight minutes and 2 of every 10 pre/post —
+  the same clock-not-cadence class of false alarm as the chain, closing-read and tape rows fixed on 11-22 / 11-28 / 11-29.
+- Fixed: `sweepEveryMin(phase)` (5 / 10 / 10 / 30 / 360, matching snapshot.mjs `CADENCE.sweep`) and `sweepStaleMin(writtenAt, now)` — the longer
+  of the cadence the sweep was written on and the cadence now, plus seven minutes (so regular hours stay at 12 as before, pre/post 17, overnight 37,
+  and the minute after 4:00 AM on the last overnight sweep is not a false alarm); `loadMarket` judges `MKT.stale` with it. New test in
+  test/feed-banner.test.mjs (the cadences, tonight's 13-minute overnight sweep healthy, 40 minutes not, regular 12, pre/post 17, the 4:02 AM and
+  4:05 PM boundaries, no write time). Re-rendered the Data status card with tonight's files: "5142 names · 17m ago", green. README (test count 76,
+  Data health line), docs/LAB.md. App v68 (KN_VERSION, sw.js CACHE, index.html). Commit 910be01.
+- State: 76 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 39 — the live page
+  was byte-identical to the repo's v67 app.html, the 94 bundled snapshot files left in place). No backlog item taken — the sweep row was the
+  night's one change.
+- Not verified: github.io (unreachable from here); the sweep row through a live pre-market and regular session (unit-tested only); `HIST_SYMBOLS`
+  on a real run (still unset); the watchdog cron on a weekend (first chance 12-05/12-06); Wednesday's provisional 738.82 close settles `official`
+  on Thursday's premarket quote.
+
 ### 2026-12-02 — scheduled run 20
 - Checked: 74 tests and smoke green before changes (no commits or issues from Edwin since run 19). Feed loop in progress on `a7475e1` (run
   46781287877, overnight cadence, cycle 216, index.json 1.5 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5051/5051, 0 429s, symbols
