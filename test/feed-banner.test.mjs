@@ -105,3 +105,28 @@ test("app: chainStaleness judges the Chain row by session — the outage's nine-
   assert.equal(minsLabel(45), "45m"); assert.equal(minsLabel(89), "89m"); assert.equal(minsLabel(200), "3h 20m"); assert.equal(minsLabel(2115), "35h 15m");
   assert.equal(minsLabel(13379), "9.3d"); assert.equal(minsLabel(null), "—"); assert.equal(minsLabel(NaN), "—"); assert.equal(minsLabel(0), "0m");
 });
+
+test("app: the Market sweep row follows the feed's sweep cadence — a 13-minute-old overnight sweep is not STALE, a 13-minute-old regular-hours one is", () => {
+  const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8"); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const fn = name => { const i = js.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} lives in app.html`); let j = js.indexOf("{", i), depth = 0; for (; j < js.length; j++) { if (js[j] === "{") depth++; else if (js[j] === "}") { depth--; if (!depth) break; } } return js.slice(i, j + 1); };
+  const line = start => { const i = js.indexOf(start); assert.ok(i >= 0, `${start} lives in app.html`); return js.slice(i, js.indexOf("\n", i)); };
+  const ctx = { Math, Date, Intl, String }; vm.createContext(ctx);
+  vm.runInContext([line("const NYSE_HOLIDAYS ="), line("const NYSE_HALF_DAYS ="), fn("sessionCloseMinOf"), fn("marketDate"), fn("marketPhase"), fn("sweepEveryMin"), fn("sweepStaleMin")].join("\n")
+    + "\nthis.o = { sweepEveryMin, sweepStaleMin, marketPhase };", ctx);
+  const { sweepEveryMin, sweepStaleMin, marketPhase } = ctx.o; const et = (d, h, m) => Date.UTC(2026, 11, d, h + 5, m); // December: ET + 5h = UTC
+  // the feed's cadences (snapshot.mjs CADENCE.sweep), plus seven minutes of grace
+  assert.deepEqual(["regular", "pre", "post", "overnight", "closed"].map(sweepEveryMin), [5, 10, 10, 30, 360]);
+  // Thu 2026-12-03 00:10 ET, overnight: the sweep written at 23:57 is 13 minutes old — on time, not stale (the flat 12-minute rule called it STALE)
+  const night = et(3, 0, 10); assert.equal(marketPhase(night), "overnight"); assert.equal(sweepStaleMin(et(2, 23, 57), night), 37);
+  assert.ok(13 < sweepStaleMin(et(2, 23, 57), night), "13 minutes between 30-minute sweeps is healthy"); assert.ok(40 > sweepStaleMin(et(2, 23, 30), night), "40 minutes overnight is a missed sweep");
+  // Thu 10:00 ET, regular hours: a 5-minute sweep is stale at 13 minutes, as before
+  const day = et(3, 10, 0); assert.equal(marketPhase(day), "regular"); assert.equal(sweepStaleMin(et(3, 9, 47), day), 12);
+  // pre and post market: 10-minute sweeps, stale past 17
+  assert.equal(sweepStaleMin(et(3, 8, 0), et(3, 8, 5)), 17); assert.equal(sweepStaleMin(et(3, 17, 0), et(3, 17, 5)), 17);
+  // 4:02 AM: the phase is pre but the last sweep was the overnight one at 3:40 — the longer cadence stands until the first pre-market sweep lands
+  assert.equal(marketPhase(et(3, 4, 2)), "pre"); assert.equal(sweepStaleMin(et(3, 3, 40), et(3, 4, 2)), 37);
+  // 4:05 PM: post, the 3:58 regular sweep is judged on the post cadence (the longer of the two)
+  assert.equal(sweepStaleMin(et(3, 15, 58), et(3, 16, 5)), 17);
+  // no write time: the current phase alone
+  assert.equal(sweepStaleMin(0, day), 12); assert.equal(sweepStaleMin(null, night), 37);
+});

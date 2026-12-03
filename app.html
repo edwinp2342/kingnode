@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v67 beta";
+const KN_VERSION = "v68 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -1291,6 +1291,11 @@ function marketPhase(t = Date.now()){ const et = new Date(new Date(t).toLocaleSt
 function marketOpenNow(){ return marketPhase() !== "closed"; }
 // A snapshot is stale only while the market is open and it is older than maxMin. When the market is closed, old data is simply the last session.
 function isStale(t, maxMin){ return !!t && marketOpenNow() && Date.now() - t > maxMin*60e3; }
+// The market sweep runs on the feed's phase cadence (snapshot.mjs CADENCE.sweep): every 5 minutes in regular hours, 10 pre/post, 30 overnight, 6 hours
+// closed. It is stale seven minutes past the cadence it was written on or the cadence now, whichever is longer — never between two on-time overnight sweeps,
+// and not in the minute after 4:00 AM while the first pre-market sweep is still coming.
+function sweepEveryMin(ph){ return ph === "regular" ? 5 : ph === "pre" || ph === "post" ? 10 : ph === "overnight" ? 30 : 360; }
+function sweepStaleMin(writtenAt, now = Date.now()){ return Math.max(sweepEveryMin(marketPhase(now)), writtenAt > 0 ? sweepEveryMin(marketPhase(writtenAt)) : 0) + 7; }
 function ageLabel(t){ if (!t) return "—"; const m = Math.round((Date.now() - t)/60000); if (m < 1) return "just now"; if (m < 60) return `${m}m ago`; const hr = Math.floor(m/60); if (hr < 24) return `${hr}h ${m%60}m ago`; return whenLabel(t); }
 function whenLabel(t){ const d = new Date(t); const tm = d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); return marketDate(t) === marketDate() ? tm : d.toLocaleDateString([],{weekday:"short"}) + " " + tm; }
 // The one place that decides which side dealers are on. +1 = dealers long the contract, −1 = dealers short.
@@ -4266,7 +4271,7 @@ const SD = { at:0, data:null, pending:null, optionable:null, names:null }, MKT =
 async function loadSymbols(){ if (SD.pending) return SD.pending; if (SD.data && Date.now() - SD.at < 60*60e3) return SD.data;
   SD.pending = (async () => { try { const j = await snapshotJson("symbols.json", 0); if (j?.rows?.length){ SD.data = j; SD.at = Date.now(); SD.optionable = new Set(j.optionable || []); SD.names = new Map(j.rows.map(r => [r[0], r])); for (const r of j.rows) if (!NAMES.has(r[0])) NAMES.set(r[0], r[1]); } } catch {} SD.pending = null; return SD.data; })(); return SD.pending; }
 async function loadMarket(force){ if (MKT.pending) return MKT.pending; if (!force && MKT.q && Date.now() - MKT.at < 60e3) return MKT.q;
-  MKT.pending = (async () => { try { const j = await snapshotJson("market.json", 12); if (j?.q){ MKT.q = j.q; MKT.at = Date.now(); MKT.snapAt = j._at; MKT.stale = !!j._stale; } } catch {} MKT.pending = null; return MKT.q; })(); return MKT.pending; }
+  MKT.pending = (async () => { try { const j = await snapshotJson("market.json", 0); if (j?.q){ MKT.q = j.q; MKT.at = Date.now(); MKT.snapAt = j._at; MKT.stale = isStale(j._at, sweepStaleMin(j._at)); /* the sweep's own cadence, not a flat 12 minutes: overnight it runs every 30 */ } } catch {} MKT.pending = null; return MKT.q; })(); return MKT.pending; }
 async function loadCloses(){ if (CL.pending) return CL.pending; if (CL.c && Date.now() - CL.at < 30*60e3) return CL.c;
   CL.pending = (async () => { try { const j = await snapshotJson("closes.json", 0); if (j?.c){ CL.c = j.c; CL.at = Date.now(); CL.snapAt = j._at; } } catch {} CL.pending = null; return CL.c; })(); return CL.pending; }
 // a sweep quote: last, previous close, change, volume — a few minutes old in regular hours, for any optionable name
