@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v68 beta";
+const KN_VERSION = "v69 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -846,7 +846,7 @@ function latestPrint(q){
 const SESSION_WORD = { LIVE:"live", CLOSE:"at the close", PRE:"pre-market", AH:"after hours", OVN:"overnight" };
 // Feed health: data/index.json is written every cycle by the GitHub Actions loop. Stale during market hours = the loop died or GitHub never started it.
 let feedTimer = null;
-async function loadFeedStatus(){ const j = await snapshotJson("index.json", 6); if (j) S.feed = j; renderFeedBanner(); renderStatus(); clearTimeout(feedTimer); feedTimer = setTimeout(loadFeedStatus, 60000); }
+async function loadFeedStatus(){ await detectServer(); /* the host's own data/ (same-origin server, bundled preview) is chosen first, so the first health read and every later one use the same base */ const j = await snapshotJson("index.json", 6); if (j) S.feed = j; renderFeedBanner(); renderStatus(); clearTimeout(feedTimer); feedTimer = setTimeout(loadFeedStatus, 60000); }
 function feedLastWrite(){ return Math.max(S.feed?.at || 0, S.feedBeat || 0); }
 function feedStale(){ const f = S.feed; if (!f) return false; return isStale(feedLastWrite(), 6); } // the live tape bucket is the heartbeat; index.json alone rides the 5-minute CDN cache
 // The loop is alive but the chains are not: index.json's `fail` list carries one entry per chain miss in the last cycle ("c:SPY:http 403" core,
@@ -1158,8 +1158,9 @@ async function loadRun(){
 let DATA_BASE = "https://raw.githubusercontent.com/edwinp2342/kingnode/data/";
 // ---------- Kingnode's own server (Railway, a VPS, the desktop app): same-origin data with no CDN in the way, and Ava through a server-held key ----------
 const SRV = { checked:false, data:false, bundled:false, bundledAt:null, ava:null, base:null }; // ava: {configured, locked, local} from GET /api/ava, or null when there is no server
-async function detectServer(){
-  if (SRV.checked) return SRV; SRV.checked = true;
+let srvDetect = null; function detectServer(){ return srvDetect || (srvDetect = detectServerRun()); } // one detection per page; every caller awaits the same promise, so nobody reads data before the base is chosen
+async function detectServerRun(){
+  SRV.checked = true;
   if (!/^https?:$/.test(location.protocol)) return SRV;
   const staticHost = /github\.io$|vercel\.app$|claudeusercontent\.com$/.test(location.hostname); // static hosts and Claude's preview have no server — but may carry a bundled snapshot of the feed next to the page
   const candidates = []; try { candidates.push(new URL("data/", document.baseURI).href); } catch {} if (!staticHost) candidates.unshift(location.origin + "/data/");
