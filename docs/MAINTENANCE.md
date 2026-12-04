@@ -50,6 +50,36 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-04 — scheduled run 22
+- Checked: 76 tests and smoke green before changes (no commits or issues from Edwin since run 21). Feed loop in progress on `ff6d51c` (run
+  47245742828, overnight cadence, cycle 168, index.json 1.1 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5058/5058, 0 429s, symbols
+  11436/5058 optionable with 206 new listings, macro hourly ok; the three cancelled runs before it are the 5.5-hour handoffs; the hourly watchdog
+  cron fired once on Thursday at 02:38 ET, 17 s, success). Thursday was a session: close-read.json is the 15:58 final (v2, BALANCED D +13, $2.74B net
+  on $27.28B core, $4.64B on $100.10B market, SPY 738.9 → 739.27 at 16:03, +0.05% — balanced and not flat, so no verdict by design; the 15:50 call was
+  BUY C +22, a hit at +0.108%; gamma stale as expected). Wednesday's pair now carries `official: true` (738.82 both ways, verdicts unchanged). Record
+  4/10 on the calls (C 2/8, B 1/1, D 1/1), matches the rows. anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 1.27 days.
+  macro (EFFR 3.89% on 12-02, yields 4/4 with 10y 5.076 flat, 30y 5.418, BLS Oct, `yoy13` 4.08; next row the November jobs report 12-04 08:30) ok.
+  breadth `day: 2026-12-03`, 71 points. scan 337 rows, `at` 11-19 (frozen); chainAt 342.8 h old, `fail` the tier-B dozen `cb:*:http 403` + `b:ROKU`
+  — the Cboe outage's fifteenth calendar day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a shallow clone of tonight's
+  data branch served as `data/`: all 22 tabs, no page errors, `__knErrors` empty.
+- Found 1 (app): **the Data status "Feed loop" row read "no index yet" for the first minute on any host with its own `data/`.** `loadFeedStatus()` ran
+  at startup before `detectServer()` had chosen the data base, so the first index.json read always went to the raw-GitHub CDN copy — nothing on github.io
+  (that is its base anyway), but on a same-origin server (Railway, the desktop server) or the bundled preview it was a minute of "no index yet" (CDN
+  unreachable) or the live loop's status beside a bundled snapshot (CDN reachable) until the 60-second retry read the right file; `detectServer()` also
+  returned at once to any second caller instead of waiting for the first detection.
+- Fixed: `detectServer()` memoizes its promise (`detectServerRun()` does the work) and `loadFeedStatus()` awaits it, so the first health read and every
+  later one use the host's base. New test/app-startup.test.mjs: renders the page headlessly (the pre-installed Playwright through `createRequire`;
+  skips where it is not resolvable — CI runs only the math tests) with a same-origin `data/index.json` and the CDN 404ing, and asserts every index.json
+  request used the same-origin base and the Feed loop row is filled on the first paint; it fails on the v68 code. Re-rendered the Data status card with
+  tonight's files: "overnight · wrote 8m ago · push 3.7s". README (test count 77, the app's startup order), docs/LAB.md. App v69 (KN_VERSION, sw.js
+  CACHE, index.html). Commit b31ce62.
+- State: 77 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 40 — the live page was
+  byte-identical to the repo's v68 app.html inside the publisher's wrapper; the 94 bundled snapshot files left in place and listed intact). No backlog
+  item taken — the startup race was the night's one change.
+- Not verified: github.io (unreachable from here); the fix on a live same-origin host or the published preview (unit-tested and rendered locally only);
+  `HIST_SYMBOLS` on a real run (still unset); the watchdog cron on a weekend (first chance 12-05/12-06); Thursday's provisional 739.27 close settles
+  `official` on Friday's premarket quote; the jobs-report morning (12-04) through the feed.
+
 ### 2026-12-03 — scheduled run 21
 - Checked: 75 tests and smoke green before changes (no commits or issues from Edwin since run 20). Feed loop in progress on `364c073` (run
   47031405755, overnight cadence, cycle 59, index.json 0.7 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5061/5061, 0 429s, symbols
