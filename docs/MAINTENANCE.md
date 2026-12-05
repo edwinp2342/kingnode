@@ -50,6 +50,36 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-05 — scheduled run 23
+- Checked: 77 tests and smoke green before changes (no commits or issues from Edwin since run 22). Feed loop in progress on `3ce9144` (run
+  47481121147, a fresh 5.5-hour handoff at 23:55 ET, cycle 1, closed phase, index.json 3.7 min old at 00:10 ET; fast 77/77 with 0 fails, sweep
+  5060/5060, 0 429s, macro hourly ok, push 3.9 s; the cancelled runs before it are the handoffs; the hourly watchdog cron fired at 11:00 and 18:18 ET
+  on Friday, 21 s, success — its first weekend firings come tonight). Friday was a session and the jobs-report day: close-read.json is the 15:58
+  final (v2, BUY C +36, +$6.26B net on $31.45B core, +$9.21B on $93.75B market, SPY 728.53 → 728.08 at 16:03, −0.062%, a miss; the 15:50 call was
+  a D hit; gamma stale as expected). Record 5/11 on the 15:50 calls (C 2/8, B 1/1, D 2/2), matches the rows. The tape's after-hours SPY 723.30 /
+  QQQ 647.61 ("ah", −2.15% / −3.65% on the day) checked against the broker's quotes: real (SPY 723.27 non-regular at 19:59 ET, QQQ 647.61; the
+  regular close 728.14 vs the feed's Yahoo 728.08). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 2.27 days. macro
+  (EFFR 3.89% on 12-03, yields 4/4 with 10y 5.022 vs prev 5.076, 30y 5.378; BLS now carries November — payrolls −6K vs +144K prior, unemployment
+  4.0% vs 4.1%, hourly earnings +2.97% y/y; CPI Oct, `yoy13` 4.08) ok. breadth `day: 2026-12-04`, 70 points, 1356 up / 1372 down. scan 337 rows,
+  `at` 11-19 (frozen); chainAt 366.8 h old, `fail` the tier-B dozen `cb:*:http 403` — the Cboe outage's sixteenth calendar day, no decision on the
+  Backlog proposal yet. Rendered app.html headlessly against a shallow clone of tonight's data branch served as `data/`: all 22 tabs, no page errors,
+  `__knErrors` empty; the Data status card read "closed · wrote 6m ago · push 3.9s", sweep "5143 names · 16m ago", closing read "15:58 BUY C ✗".
+- Found 1 (app): **the chain-outage banner said "the last good chain update was Thu 5:21 PM (Thu 5:21 PM)"** — `ageLabel()` fell back to
+  `whenLabel()` past 24 hours, so the two labels were the same string, and `whenLabel()` printed a bare weekday for any moment outside today, which
+  fifteen days into the Cboe block read as this past Thursday (the Data status Chain row says "the Thu, Nov 19 session's"; the banner did not).
+- Fixed: `whenLabel()` adds the month and day once a moment is 7+ days away ("Thu, Nov 19 5:21 PM"), the year instead of the weekday once the year
+  differs; `ageLabel()` counts days past a week ("15d ago") and is unchanged below that; new `agoWhen()` ("15d ago (Thu, Nov 19 5:21 PM)", a single
+  "Thu 4:00 PM" when the two agree) in the feed-stale and chain-outage banners. The 21 other `ageLabel` / `whenLabel` sites (Data status rows,
+  tooltips, the Ava context) pick the change up as is. New test/when-label.test.mjs (reads the four functions out of app.html, pins `Date.now`
+  to tonight; passes under UTC, New York and Tokyo clocks; fails on the v69 code). Re-rendered the banner with tonight's files: "the last good chain
+  update was 15d ago (Thu, Nov 19 5:21 PM)". README (test count 78), docs/LAB.md. App v70 (KN_VERSION, sw.js CACHE, index.html). Commit f08d029.
+- State: 78 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 41 — the live
+  page was byte-identical to the repo's v69 app.html inside the publisher's wrapper; the publisher refused the first two attempts as "unviewed",
+  the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the banner labels were the night's one change.
+- Not verified: github.io (unreachable from here); the labels on a live host beyond the headless render; `HIST_SYMBOLS` on a real run (still
+  unset); the watchdog cron over this weekend (its 10.5-minute heartbeat rule gets its first real test 12-05/12-06); Friday's provisional 728.08
+  close settles `official` on Monday's premarket quote; the hist weekly refresh is due around 12-09.
+
 ### 2026-12-04 — scheduled run 22
 - Checked: 76 tests and smoke green before changes (no commits or issues from Edwin since run 21). Feed loop in progress on `ff6d51c` (run
   47245742828, overnight cadence, cycle 168, index.json 1.1 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5058/5058, 0 429s, symbols
