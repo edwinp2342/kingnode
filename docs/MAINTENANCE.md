@@ -50,6 +50,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-06 — scheduled run 24
+- Checked: 78 tests and smoke green before changes (no commits or issues from Edwin since run 23). Feed loop in progress on `0227fb4` (run
+  47599463792, a fresh 5.5-hour handoff at 21:40 ET Saturday, cycle 14, closed phase, index.json 5.1 min old at 00:10 ET; fast 77/77 with 0 fails,
+  sweep 5061/5061, 0 429s, symbols 11436/5061 optionable with 201 new, macro hourly ok, hist 77/77 with 0 remaining, push 3.8 s; the cancelled runs
+  before it are the handoffs). The hourly watchdog cron had its first weekend: fired Saturday at 02:56, 12:16 and 18:19 ET, 12–13 s, success each
+  time — no false restart. Saturday was not a session, so close-read.json is still Friday's 15:58 final (BUY C +36, outcome a miss at −0.062%,
+  record 5/11) and breadth `day: 2026-12-04` (1357 up / 1372 down, 70 points). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77,
+  oldest 3.27 days (the weekly refresh is due around 12-09). macro (EFFR 3.89% on 12-03, yields 4/4 with 10y 5.022 vs prev 5.076, 30y 5.378; BLS
+  November — payrolls −6K vs +144K prior, unemployment 4.0%; CPI Oct, `yoy13` 4.08; next release Mon 12-08 08:30 productivity + trade, FOMC Wed
+  12-09 14:00) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 390.8 h old, `fail` the tier-B dozen `cb:*:http 403` — the Cboe
+  outage's seventeenth calendar day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a shallow clone of tonight's data
+  branch served as `data/` with the raw-GitHub CDN unreachable: all 22 tabs, no page errors, `__knErrors` empty.
+- Found 2 (app). **(1) Every feed file except index.json was still read from the CDN first on a same-origin host.** Run 22 made `loadFeedStatus()`
+  await `detectServer()`, but `load()` fires in the same tick, so SPX.json, market.json, breadth.json, macro.json, the universe and the live tape all
+  went to raw.githubusercontent.com before the host's `data/` was chosen. With that route dead (the render tonight; a desktop server offline, a box
+  behind an egress rule) the first paint was a placeholder chain ("Chain placeholder — no options data"), and the Macro tab said "The feed has not
+  written macro.json yet" for five minutes because `loadMacroData()` remembers a miss. **(2) The Heatseeker step menu offered "Step 23.549999999999272"
+  and "Step 47.0999999999985"** — the step is the smallest strike gap, a raw float difference, and a placeholder chain rescaled to the real SPX price
+  carries strikes like 7273.52 / 7297.07.
+- Fixed: (1) `snapshotJson()` and `liveJson()` await the one memoized `detectServer()` promise before building a URL (a no-op once settled), so every
+  feed read uses the host's base from the first `load()`; on github.io the detection is one fast 404 of `data/index.json`, as it already was for the
+  health read. Second test in test/app-startup.test.mjs: same-origin index.json + macro.json, every CDN request aborted; asserts no feed file was asked
+  of the CDN and the Macro tab shows the readings on its first open (fails on v70: eight CDN requests). Re-rendered tonight: the real 16-day-old SPX
+  chain (5214 contracts) and the macro readings on the first paint instead of the placeholder. (2) `strikeGap(ks)` — the smallest spacing rounded to
+  four decimals, 1 when there is nothing to measure. New test/strike-gap.test.mjs (reads the function out of app.html; fails on v70). README and
+  docs/LAB.md test count 80. App v71 (KN_VERSION, sw.js CACHE, index.html). Commit 378e84b.
+- State: 80 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 42 — the live page
+  was byte-identical to the repo's v70 app.html inside the publisher's wrapper; the publisher refused the first two attempts as "unviewed", the third
+  went through; the 94 bundled snapshot files left in place). No backlog item taken — the two app fixes were the night's work.
+- Not verified: github.io (unreachable from here); the startup fix on a live same-origin host or the published preview (unit-tested and rendered
+  locally only); `HIST_SYMBOLS` on a real run (still unset); Sunday's watchdog firings; Friday's provisional 728.08 close settles `official` on
+  Monday's premarket quote; the hist weekly refresh due around 12-09; the FOMC afternoon (12-09) through the feed.
+
 ### 2026-12-05 — scheduled run 23
 - Checked: 77 tests and smoke green before changes (no commits or issues from Edwin since run 22). Feed loop in progress on `3ce9144` (run
   47481121147, a fresh 5.5-hour handoff at 23:55 ET, cycle 1, closed phase, index.json 3.7 min old at 00:10 ET; fast 77/77 with 0 fails, sweep
