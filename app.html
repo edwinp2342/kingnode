@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v70 beta";
+const KN_VERSION = "v71 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -1177,13 +1177,14 @@ function feedless(){ return rhAvailable() && !SRV.data; }
 // the bucket from ~30 s ago (long enough for the push to land) gives a fresh file; a miss falls back to the plain file.
 const LIVE_MISS = new Set();
 async function liveJson(kind, secs, behindMs, plain, maxAgeMin, tries = 2){
+  await detectServer();
   if (SRV.data){ behindMs = Math.min(behindMs, 5000); tries = Math.max(tries, 3); } // same-origin files are current the moment the feed writes them
   const b = Math.floor((Date.now() - behindMs) / (secs * 1000));
   for (let k = 0; k < tries; k++){ const bucket = b - k; const name = `live/${kind}-${bucket}.json`; if (LIVE_MISS.has(name)) continue;
     try { const r = await fetch(DATA_BASE + name, {cache:"no-store"}); if (r.ok){ const j = await r.json(); const t = j.at || 0; if (t){ j._at = t; j._age = Date.now() - t; j._stale = maxAgeMin ? isStale(t, maxAgeMin) : false; } return j; } LIVE_MISS.add(name); } catch { LIVE_MISS.add(name); } }
   return snapshotJson(plain, maxAgeMin);
 }
-async function snapshotJson(name, maxAgeMin){ try { const bust = name === "quotes.json" ? Math.floor(Date.now()/15000) : Math.floor(Date.now()/60000); const r = await fetch(DATA_BASE + name + "?t=" + bust, {cache:"no-store"}); /* the tape file changes every 20 s on the feed; the CDN keys on the query string */ if (!r.ok) return null; const j = await r.json(); const t = j.snapshotAt || j.at || 0; if (t){ j._at = t; j._age = Date.now() - t; j._stale = maxAgeMin ? isStale(t, maxAgeMin) : false; } return j; } catch { return null; } }
+async function snapshotJson(name, maxAgeMin){ await detectServer(); /* every feed read waits for the host's data base — one shared detection, settled before the first read, a no-op after */ try { const bust = name === "quotes.json" ? Math.floor(Date.now()/15000) : Math.floor(Date.now()/60000); const r = await fetch(DATA_BASE + name + "?t=" + bust, {cache:"no-store"}); /* the tape file changes every 20 s on the feed; the CDN keys on the query string */ if (!r.ok) return null; const j = await r.json(); const t = j.snapshotAt || j.at || 0; if (t){ j._at = t; j._age = Date.now() - t; j._stale = maxAgeMin ? isStale(t, maxAgeMin) : false; } return j; } catch { return null; } }
 // External fetch: direct, or through the user's proxy worker when configured (static hosting + CORS-blocked feeds)
 const PUBLIC_RELAYS = [u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`, u => `https://corsproxy.io/?${encodeURIComponent(u)}`];
 async function fetchExt(url, opts){
@@ -3066,6 +3067,8 @@ function gridColor(t){ // t in [-1,1]. Muted institutional scale: dealers long =
                      : (e < 0.55 ? mix([11,13,22],[48,52,110],e/0.55) : mix([48,52,110],[170,140,210],(e-0.55)/0.45));
   return `rgb(${col.join(",")})`;
 }
+// the smallest distance between two listed strikes, rounded to the cent-ish — a placeholder chain rescaled to a real price carries strikes like 7273.52 / 7297.07, and the raw float difference printed as "Step 23.549999999999272"
+function strikeGap(ks){ if (ks.length < 2) return 1; let g = Infinity; for (let i = 1; i < ks.length; i++) g = Math.min(g, ks[i] - ks[i-1]); return +g.toFixed(4) || 1; }
 function viewSeeker(){
   if (HSG.view === "session") return viewSeekerSession();
   const d = S.chain, box = h("div",{class: SK.full ? "seeker-full" : ""});
@@ -3074,7 +3077,7 @@ function viewSeeker(){
   const calc = computeFrom(chainForCalc, exps, S.set.range, S.set.model); const spot = calc.spot;
   const mode = HSG.mode, isDelta = mode === "dgex", key = {gex:"gex", vex:"vex", dex:"dex", dgex:"gex"}[mode], unit = 1;
   // strike step: bin strikes so the grid stays readable
-  const ks = [...new Set(calc.strikes.map(x=>x.K))].sort((a,b)=>a-b); const minGap = ks.length > 1 ? Math.min(...ks.slice(1).map((k,i)=>k-ks[i])) : 1;
+  const ks = [...new Set(calc.strikes.map(x=>x.K))].sort((a,b)=>a-b); const minGap = strikeGap(ks);
   const autoStep = ks.length > 60 ? minGap*5 : ks.length > 36 ? minGap*2 : minGap; const step = HSG.step === "auto" ? autoStep : Number(HSG.step);
   const binOf = K => Math.round(K/step)*step;
   const rowsK = [...new Set(ks.map(binOf))].sort((a,b)=>b-a);
