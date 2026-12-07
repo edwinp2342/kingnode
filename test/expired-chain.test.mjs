@@ -59,6 +59,9 @@ test("app: a chain whose expirations have all passed says so on every chain tab,
     const seeker = await open("Map", "Heatseeker");
     assert.match(seeker, /Session map/, "the Heatseeker keeps its controls above the note, so the Session map stays reachable");
     assert.doesNotMatch(seeker, /chain \d{1,2}:\d\d [AP]M ·/, `the Heatseeker's chain time carries the date once the chain is days old: ${seeker.slice(0, 400)}`);
+    const rail = await pg.evaluate(() => ["#regime", "#levels", "#read"].map(q => document.querySelector(q).innerText.replace(/\s+/g, " ")).join(" | "));
+    assert.match(rail, /No live expirations/, `the rail's regime names the state instead of a gamma sign read off nothing: ${rail}`);
+    assert.doesNotMatch(rail, /Negative gamma|Positive gamma|GEX \$0|is in negative gamma/, `no regime or read built from an empty book: ${rail}`);
     const brief = await open("Desk", "Brief");
     assert.match(brief, /No brief yet\. Press Build now\./);
     assert.doesNotMatch(brief, /\bnull\b/, `no stray "null" text node under the empty brief: ${brief}`);

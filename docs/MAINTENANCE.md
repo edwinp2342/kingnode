@@ -78,14 +78,20 @@ most one small improvement from the backlog when everything is clean. Each run a
   New test/expired-chain.test.mjs: renders a synthetic all-expired chain headlessly, walks the five chain tabs and the Brief tab, asserts the
   note, no NaN / undefined / "0 strikes" / "across 0 expir", the Heatseeker's controls and dated label, no stray "null", no page errors (fails on
   v71). README (test count 81, the new test named), docs/LAB.md. App v72 (KN_VERSION, sw.js CACHE, index.html). Commit 382cf6f.
-- State: 81 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 43 — the live
-  page was byte-identical to the repo's v71 app.html inside the publisher's wrapper; the publisher refused the first two attempts as "unviewed",
-  the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the two app fixes were the night's work.
+  **(1b) The rail had the same hole**, seen after v72 shipped: "Negative gamma — amplified · GEX $0 per 1% move", "Negative vanna", and a read
+  that "SPX is in negative gamma. Dealers are net short gamma…" — all read off an empty book (Charm into close −$1.59B from contracts clamped to
+  0 DTE). Added an expired-chain branch beside the rail's existing placeholder-chain branch: regime "No live expirations — every expiration in the
+  last chain read (Thu, Nov 19 5:15 PM) has passed", the levels list replaced by one line, the read "No read for SPX: … no dealer book to read
+  until the feed reads a fresh chain." The test asserts the rail too. App v73 (KN_VERSION, sw.js CACHE, index.html). Commit 4cdf2af.
+- State: 81 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 43 for v72,
+  version 44 for v73 — the live page was byte-identical to the repo's v71 app.html inside the publisher's wrapper; the publisher refused the first
+  two v72 attempts as "unviewed", the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the app fixes were
+  the night's work.
 - Not verified: github.io (unreachable from here); the empty states on a live host or the published preview beyond the headless render; the
-  Positioning tab's own "No strikes in range" path when a live chain has strikes outside the range (unchanged code, not re-rendered); `HIST_SYMBOLS`
-  on a real run (still unset); Friday's provisional 728.08 close settles `official` on Monday's premarket quote; the hist weekly refresh due around
-  12-09; Monday's session through the feed (the first with every stored expiration expired — the levels rail and the read may want the same note;
-  a candidate for tomorrow if the render shows it).
+  Positioning tab's own "No strikes in range" path when a live chain has strikes outside the range (unchanged code, not re-rendered); the Ava
+  context and the alerts under an all-expired chain (not rendered; `renderAlerts()` still runs on the empty calc); `HIST_SYMBOLS` on a real run
+  (still unset); Friday's provisional 728.08 close settles `official` on Monday's premarket quote; the hist weekly refresh due around 12-09;
+  Monday's session through the feed (the first with every stored expiration expired).
 
 ### 2026-12-06 — scheduled run 24
 - Checked: 78 tests and smoke green before changes (no commits or issues from Edwin since run 23). Feed loop in progress on `0227fb4` (run

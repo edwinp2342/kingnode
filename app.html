@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v72 beta";
+const KN_VERSION = "v73 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -2074,6 +2074,11 @@ function renderAll(){
     document.getElementById("regime").replaceChildren(h("div",{class:"regime"}, h("b",null,"No options chain"), h("span",{class:"hint"}, why)));
     document.getElementById("levels").replaceChildren(h("p",{class:"hint",style:{margin:"4px 0"}}, "Price and chart are real. Everything positioning-related on this screen is a labelled placeholder until a chain loads."));
     document.getElementById("read").replaceChildren(h("p",null, `No read for ${S.sym}: a read needs the options chain, and there is none here. ${why}`));
+    renderAsk(); renderAlerts(); renderEvents(); renderStatus(); renderTabs({soft:true}); return; }
+  if (chainExpired()){ // a real chain with no expiration left: "Negative gamma — GEX $0" and a story about short dealers would be read off nothing
+    document.getElementById("regime").replaceChildren(h("div",{class:"regime"}, h("b",null,"No live expirations"), h("span",{class:"hint"}, `Every expiration in the last chain read (${whenLabel(S.chain.snapAt || Date.parse(String(S.chain.asOf).replace(" ","T")))}) has passed.`)));
+    document.getElementById("levels").replaceChildren(h("p",{class:"hint",style:{margin:"4px 0"}}, "Price and chart are real. Walls, flip and expected move need a chain with a live expiration; the feed has not read one since the last chain update."));
+    document.getElementById("read").replaceChildren(h("p",null, `No read for ${S.sym}: every expiration in the last chain read has passed, so there is no dealer book to read until the feed reads a fresh chain.`));
     renderAsk(); renderAlerts(); renderEvents(); renderStatus(); renderTabs({soft:true}); return; }
   document.getElementById("levels").replaceChildren(...L.map(([n,v,s]) => h("div",{class:"lvl", title:HELP[n]}, h("div",null, h("b",null,n, h("span",{class:"q","aria-hidden":"true"},"?")), h("small",null,s)), h("span",{class:"v"}, typeof v === "number" ? fmt(v, n === "Chain spot" ? 2 : 0) : (v || "—")))));
   document.getElementById("read").replaceChildren(...readText().map(t => h("p",null,t)));
