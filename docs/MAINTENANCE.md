@@ -82,7 +82,7 @@ most one small improvement from the backlog when everything is clean. Each run a
   that "SPX is in negative gamma. Dealers are net short gamma…" — all read off an empty book (Charm into close −$1.59B from contracts clamped to
   0 DTE). Added an expired-chain branch beside the rail's existing placeholder-chain branch: regime "No live expirations — every expiration in the
   last chain read (Thu, Nov 19 5:15 PM) has passed", the levels list replaced by one line, the read "No read for SPX: … no dealer book to read
-  until the feed reads a fresh chain." The test asserts the rail too. App v73 (KN_VERSION, sw.js CACHE, index.html). Commit 4cdf2af.
+  until the feed reads a fresh chain." The test asserts the rail too. App v73 (KN_VERSION, sw.js CACHE, index.html). Commit 55993b8.
 - State: 81 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 43 for v72,
   version 44 for v73 — the live page was byte-identical to the repo's v71 app.html inside the publisher's wrapper; the publisher refused the first
   two v72 attempts as "unviewed", the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the app fixes were
