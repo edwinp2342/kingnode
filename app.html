@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v71 beta";
+const KN_VERSION = "v72 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -2203,7 +2203,7 @@ function binCells(c, step){ const binOf = K => Math.round(K/step)*step; const ou
 function viewHeatSmooth(){
   const c = S.calc, exps = S.exps;
   const step = autoStrikeStep(c.strikes.map(s=>s.K)), cells = binCells(c, step), strikes = [...new Set([...cells.values()].map(x=>x.K))].sort((a,b)=>b-a);
-  if (!strikes.length) return h("div",{class:"empty"},"No strikes in range.");
+  if (!strikes.length) return emptyStrikes();
   const val = cell => !cell ? 0 : S.hview==="net" ? cell.gex : S.hview==="calls" ? cell.cG : S.hview==="puts" ? -cell.pG : S.hview==="vex" ? cell.vex : S.hview==="dex" ? cell.dex : S.hview==="oi" ? cell.cOI+cell.pOI : cell.cVol+cell.pVol;
   const mag = S.hview==="oi"||S.hview==="vol";
   const grid = exps.map(e => strikes.map(K => val(cells.get(e+"|"+K))));
@@ -2256,7 +2256,7 @@ function viewHeatSmooth(){
 function viewHeat(){
   if (S_HEAT.mode === "smooth") return viewHeatSmooth();
   const c = S.calc, exps = S.exps, strikes = c.strikes.map(s=>s.K).sort((a,b)=>b-a);
-  if (!strikes.length) return h("div",{class:"empty"},"No strikes in range.");
+  if (!strikes.length) return emptyStrikes();
   const spotIdx = strikes.findIndex((k,i) => k <= c.spot);
   const topKeys = new Set(c.top.map(t=>t.exp+"|"+t.K));
   const em = c.em[0], emLo = em ? c.spot - em.move : null, emHi = em ? c.spot + em.move : null;
@@ -2273,9 +2273,17 @@ function viewHeat(){
   return h("div",null, h("div",{class:"heat"}, tbl),
     h("div",{class:"legend"}, h("span",null, h("i",{style:{background:"rgba(45,212,191,.8)"}}), "Positive gamma (pins / resists)"), h("span",null, h("i",{style:{background:"rgba(249,112,102,.8)"}}), "Negative gamma (accelerates)"), h("span",null, "◆ top 5 nodes"), h("span",null, h("i",{style:{borderLeft:"3px solid var(--gold)",width:"6px"}}), "inside expected move"), h("span",null, h("i",{style:{border:"1px solid var(--spot)"}}), "spot row")));
 }
+// The feed stores a chain's nearest eight expirations; a chain read that outlives them all (the Cboe block of Nov 2026 did) has nothing left to price,
+// and every chain-derived tab should say that instead of "No strikes in range", "NaN DTE" or an empty grid.
+function chainExpired(){ const d = S.chain; return !!(d && !S.demo && d.rows?.length && !S.allExps.length); }
+function emptyStrikes(){
+  if (!chainExpired()) return h("div",{class:"empty"},"No strikes in range.");
+  const d = S.chain, last = [...new Set(d.rows.map(r => r[0]))].sort().pop(), chainT = d.snapAt || (d.asOf ? Date.parse(String(d.asOf).replace(" ","T")) : 0);
+  return h("div",{class:"empty"}, `Every expiration in the last chain read has passed — the latest was ${last}${chainT ? `, and the chain was read ${agoWhen(chainT)}` : ""}. Nothing to price until the feed reads a fresh chain.`);
+}
 const S_PROF = { m:"gex" };
 function viewProfile(){
-  const c = S.calc, st0 = c.strikes; if (!st0.length) return h("div",{class:"empty"},"No strikes in range.");
+  const c = S.calc, st0 = c.strikes; if (!st0.length) return emptyStrikes();
   const key = S_PROF.m, pstep = autoStrikeStep(st0.map(s=>s.K)); const binned = new Map(); for (const x of st0){ const b = Math.round(x.K/pstep)*pstep; binned.set(b, (binned.get(b)||0) + x[key]); } const st = [...binned.entries()].map(([K,gex]) => ({K, gex})).sort((a,b)=>a.K-b.K);
   const sel = h("div",{class:"ctl"}, h("div",{class:"grp", style:{display:"flex",border:"1px solid var(--rule2)",borderRadius:"4px",overflow:"hidden"}}, [["gex","GEX · gamma"],["vex","VEX · vanna"],["dex","DEX · delta"]].map(([v,l]) => h("button",{type:"button", style:{border:0,background:S_PROF.m===v?"var(--panel2)":"transparent",color:S_PROF.m===v?"var(--ink)":"var(--muted)",padding:"4px 10px",cursor:"pointer",fontSize:"12px"}, onclick:()=>{S_PROF.m=v; renderTabs();}}, l))),
     h("span",{class:"hint"}, key==="gex" ? `Net ${money(c.total)} per 1% move` : key==="vex" ? `Net ${money(c.totalVex)} of delta per 1 vol point` : `Net dealer delta ${money(c.totalDex)}`));
@@ -2297,6 +2305,7 @@ function viewProfile(){
 const SKW = { exp:null }; // the skew tab's own expiry pick
 function viewSkew(){
   const c = S.calc; const exps = S.allExps.length ? S.allExps : S.exps; const exp = exps.includes(SKW.exp) ? SKW.exp : S.exps[0];
+  if (!exp) return h("div",null, emptyStrikes(), emScoreBlock()); // nothing live to price; the scorecard is history and still reads
   const rows = c.allContracts.filter(x => x.exp===exp && x.iv > 0 && Math.abs(x.K/c.spot-1) <= S.set.range/100).sort((a,b)=>a.K-b.K);
   // 25-delta skew for this expiry: put IV minus call IV at the strikes nearest |delta| 0.25 — the number desks quote
   const near = (type, d) => rows.filter(r => r.type===type && r.delta != null).sort((a,b) => Math.abs(Math.abs(a.delta)-d) - Math.abs(Math.abs(b.delta)-d))[0];
@@ -2347,6 +2356,7 @@ function viewFresh(){
 const CH = { exp:null }; // the chain tab's own expiry pick (defaults to the first selected expiry)
 function viewChain(){
   const c = S.calc; const exps = S.allExps.length ? S.allExps : S.exps; const exp = exps.includes(CH.exp) ? CH.exp : S.exps[0];
+  if (!exp) return emptyStrikes();
   const all = (S.chain?.rows || []).filter(r => r[0] === exp); // every strike of this expiry, straight from the chain, so the table isn't limited to the selected-expiry calc
   const rows = c.contracts.filter(x=>x.exp===exp && Math.abs(x.K/c.spot-1) <= S.set.range/100);
   const byK = new Map(); for (const r of all){ if (Math.abs(r[2]/c.spot-1) > S.set.range/100) continue; const o = byK.get(r[2]) || {}; o[r[1]] = { oi:r[3], vol:r[4], iv:r[5], mid: r[8] && r[9] ? (r[8]+r[9])/2 : (r[10]||0), bid:r[8], ask:r[9] }; byK.set(r[2], o); }
@@ -3102,8 +3112,9 @@ function viewSeeker(){
     h("select",{class:"sk-sel", onchange:e=>{S.set.range=Number(e.target.value); saveSettings(); renderTabs();}}, [2,3,4,6,8,12].map(v=>h("option",{value:v, selected:S.set.range===v}, "±"+v+"%"))),
     h("select",{class:"sk-sel", onchange:e=>{HSG.exps=Number(e.target.value); renderTabs();}}, [4,6,8,10,12].map(v=>h("option",{value:v, selected:HSG.exps===v}, v+" expiries"))),
     h("span",{class:"sk-title"}, S.sym, h("span",{class:"hint"}, ` · ${ {gex:"gamma exposure, $ per 1% move",vex:"vanna exposure, $ delta per 1 vol pt",dex:"dealer delta, $"}[mode] }`)),
-    h("span",{style:{flex:1}}), S.demo ? h("span",{class:"badge demo"},demoLabel()) : h("span",{class:"hint", title:"Open interest is settled once a day by the OCC; intraday changes you see are volume, not OI. Walls move at the open, not during the session."},"chain " + new Date(d.asOf).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}) + " · OI as of prior close"),
+    h("span",{style:{flex:1}}), S.demo ? h("span",{class:"badge demo"},demoLabel()) : h("span",{class:"hint", title:"Open interest is settled once a day by the OCC; intraday changes you see are volume, not OI. Walls move at the open, not during the session."},"chain " + whenLabel(d.snapAt || Date.parse(String(d.asOf).replace(" ","T"))) + " · OI as of prior close") /* the time alone reads as today's once the chain is days old */,
     h("button",{class:"btn small", onclick:()=>{ SK.full = !SK.full; renderTabs(); }}, SK.full ? "Exit" : "Full screen")));
+  if (!exps.length && chainExpired()){ box.append(emptyStrikes()); return box; } // the controls stay (Session map is still reachable); the grid would be a header row over nothing
   const tip = document.getElementById("tip");
   const th = (txt, cls) => h("th",{class:cls||""}, txt);
   const table = h("table",{class:"hsg"},
@@ -3703,7 +3714,8 @@ function viewBrief(){
   const box = h("div",null);
   box.append(h("div",{class:"qhead"}, h("div",null, h("div",{class:"qtitle"},"Morning brief"), h("div",{class:"hint"},"Levels for the tape and your watchlist, overnight open-interest changes, this week's events, your open positions against their invalidations. Builds itself on the first load after 8:00 ET; send it to your phone with the webhook.")),
     h("div",{style:{display:"flex",gap:"8px"}}, h("button",{class:"btn gold", disabled:BR.building, onclick:buildBrief}, BR.building ? "Building…" : "Build now"), BR.text ? h("button",{class:"btn", onclick:async()=>{ const how = await notify(BR.text); notice(how==="discord"||how==="server" ? "Sent to Discord." : how==="clipboard" ? "Copied — no webhook set." : "Couldn't send.", how!=="discord"&&how!=="server"); }},"Send to phone") : null)));
-  box.append(h("div",{class:"card"}, BR.text ? h("pre",{style:{whiteSpace:"pre-wrap",fontFamily:"var(--mono)",fontSize:"12.5px",lineHeight:"1.6",margin:0}}, BR.text) : h("p",{class:"hint",style:{margin:0}}, BR.building ? "Pulling chains…" : "No brief yet. Press Build now.")), BR.at ? h("p",{class:"hint",style:{marginTop:"8px"}}, "Built " + new Date(BR.at).toLocaleString()) : null);
+  box.append(h("div",{class:"card"}, BR.text ? h("pre",{style:{whiteSpace:"pre-wrap",fontFamily:"var(--mono)",fontSize:"12.5px",lineHeight:"1.6",margin:0}}, BR.text) : h("p",{class:"hint",style:{margin:0}}, BR.building ? "Pulling chains…" : "No brief yet. Press Build now.")));
+  if (BR.at) box.append(h("p",{class:"hint",style:{marginTop:"8px"}}, "Built " + new Date(BR.at).toLocaleString())); // `h()` drops a null child; `append()` prints it as the word "null"
   return box;
 }
 
