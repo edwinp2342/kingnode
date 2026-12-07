@@ -50,6 +50,43 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-07 — scheduled run 25
+- Checked: 80 tests and smoke green before changes (no commits or issues from Edwin since run 24). Feed loop in progress on `81ec69f` (run
+  47722429851, the 5.5-hour handoff dispatched 19:26 ET Sunday, cycle 195 → 203 over the run, overnight phase, index.json 0.8–1.0 min old at
+  00:10–00:20 ET; fast 77/77 with 0 fails, sweep 5061/5061, 0 429s, macro hourly ok, hist 77/77 with 0 remaining, push 5.8 s; the cancelled runs
+  before it are the handoffs). The hourly watchdog cron fired three times Sunday (02:43, 12:13, 18:26 ET; 12–16 s, success each) — the full
+  weekend passed with no false restart. Sunday was not a session, so close-read.json is still Friday's 15:58 final (BUY C +36, a miss at −0.062%,
+  record 5/11) and breadth `day: 2026-12-04` (1357 up / 1372 down, 70 points). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist
+  77/77, oldest 4.27 days (the weekly refresh is due around 12-09). macro (EFFR 3.89% on 12-03, yields 4/4 with 10y 5.022 vs prev 5.076, 30y
+  5.378; BLS November — payrolls −6K vs +144K prior, unemployment 4.0%; CPI Oct, `yoy13` 4.08; next release Mon 12-08 08:30 productivity +
+  trade, FOMC Wed 12-09 14:00, CPI Thu 12-10 08:30) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 414.8 h old, `fail`
+  `b:ROKU` + the tier-B dozen `cb:*:http 403` — the Cboe outage's eighteenth calendar day, no decision on the Backlog proposal yet. Rendered
+  app.html headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all 32 tab pairs, no page
+  errors, `__knErrors` empty, 0 CDN requests — and this time the walk also grepped every panel for NaN / undefined / null.
+- Found 2 (app). **(1) Every expiration the feed stored has now passed, and the chain tabs priced nothing without saying so.** The feed keeps a
+  chain's nearest eight expirations; the last good SPX read (Nov 19) ran out of them on Dec 2 (its latest was 2026-12-01). Since then the Skew tab
+  read "NaN DTE · ATM IV — · 25Δ skew —" over "Implied volatility by strike — undefined (teal calls, coral puts)", the Chain tab "0 strikes ·
+  ±6% · ATM straddle 0.00 (±0.00%)" over a Σ row, the Heatseeker a header row with "Net = across 0 expiries", and Positioning / Gamma profile a
+  misleading "No strikes in range." (the strikes are there; the expirations are gone). The Heatseeker's header also said "chain 5:15 PM" with no
+  date, 17 days on. **(2) The Brief tab printed a literal "null"** under "No brief yet. Press Build now." — `box.append(card, BR.at ? … : null)`;
+  `h()` drops a null child, the DOM's `append()` prints the word.
+- Fixed: (1) `chainExpired()` (a real chain, not a placeholder, with no live expiration left) and `emptyStrikes()` (one empty state: "Every expiration
+  in the last chain read has passed — the latest was 2026-12-01, and the chain was read 17d ago (Thu, Nov 19 5:15 PM). Nothing to price until the
+  feed reads a fresh chain."; "No strikes in range." otherwise) used by Positioning, the smooth heat view, Gamma profile, Skew (which keeps its
+  expected-move scorecard underneath — that is history), Chain, and the Heatseeker (below its controls, so the Session map stays reachable). The
+  Heatseeker's chain label goes through `whenLabel()` ("chain Thu, Nov 19 5:15 PM"). (2) The "Built …" line is appended only when there is one.
+  New test/expired-chain.test.mjs: renders a synthetic all-expired chain headlessly, walks the five chain tabs and the Brief tab, asserts the
+  note, no NaN / undefined / "0 strikes" / "across 0 expir", the Heatseeker's controls and dated label, no stray "null", no page errors (fails on
+  v71). README (test count 81, the new test named), docs/LAB.md. App v72 (KN_VERSION, sw.js CACHE, index.html). Commit 382cf6f.
+- State: 81 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 43 — the live
+  page was byte-identical to the repo's v71 app.html inside the publisher's wrapper; the publisher refused the first two attempts as "unviewed",
+  the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the two app fixes were the night's work.
+- Not verified: github.io (unreachable from here); the empty states on a live host or the published preview beyond the headless render; the
+  Positioning tab's own "No strikes in range" path when a live chain has strikes outside the range (unchanged code, not re-rendered); `HIST_SYMBOLS`
+  on a real run (still unset); Friday's provisional 728.08 close settles `official` on Monday's premarket quote; the hist weekly refresh due around
+  12-09; Monday's session through the feed (the first with every stored expiration expired — the levels rail and the read may want the same note;
+  a candidate for tomorrow if the render shows it).
+
 ### 2026-12-06 — scheduled run 24
 - Checked: 78 tests and smoke green before changes (no commits or issues from Edwin since run 23). Feed loop in progress on `0227fb4` (run
   47599463792, a fresh 5.5-hour handoff at 21:40 ET Saturday, cycle 14, closed phase, index.json 5.1 min old at 00:10 ET; fast 77/77 with 0 fails,
