@@ -2,7 +2,9 @@
 // The feed stores a chain's nearest eight expirations. During the Cboe block of Nov 2026 the last good SPX read (Nov 19) outlived them all by
 // Dec 2, and before 2026-12-07 the Skew tab then read "NaN DTE · ATM IV —" over "Implied volatility by strike — undefined", the Chain tab
 // "0 strikes · ATM straddle 0.00", the Heatseeker a header row "across 0 expiries", and Positioning / Gamma profile a misleading "No strikes
-// in range." — none said why. The Brief tab also printed a literal "null" under "No brief yet" (`box.append(card, null)`).
+// in range." — none said why. The Brief tab also printed a literal "null" under "No brief yet" (`box.append(card, null)`). Before 2026-12-08 the
+// Contract flow tab and the Flow tab's per-contract card still said "Nothing has traded on the selected expirations yet … fills in once the
+// session is under way" — flow that cannot come, since the tape is each contract's session volume on live expirations.
 // Needs the pre-installed Playwright; skipped where it is not resolvable (CI runs only the math tests).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +25,7 @@ function expiredChain(now) {
   return { symbol: "SPX", spot, asOf: new Date(now - 18 * 86400e3).toISOString().slice(0, 19).replace("T", " "), delayed: true, source: "cboe-delayed", change: -147.8, changePct: -2.02, rows, cols: 11, snapshotAt: now - 18 * 86400e3 };
 }
 
-test("app: a chain whose expirations have all passed says so on every chain tab, and the Brief tab prints no stray null", async (t) => {
+test("app: a chain whose expirations have all passed says so on every chain and flow tab, and the Brief tab prints no stray null", async (t) => {
   let pw; try { pw = createRequire(import.meta.url)("playwright"); } catch { t.skip("playwright not installed"); return; }
   const app = fs.readFileSync(APP, "utf8");
   const now = Date.now();
@@ -55,6 +57,11 @@ test("app: a chain whose expirations have all passed says so on every chain tab,
       const txt = await open(g, tab);
       assert.match(txt, why, `${tab} says why there is nothing to price: ${txt.slice(0, 300)}`);
       assert.doesNotMatch(txt, /NaN|undefined|No strikes in range|0 strikes|across 0 expir/, `${tab} prints nothing broken: ${txt.slice(0, 300)}`);
+    }
+    for (const [g, tab] of [["Flow", "Contract flow"], ["Flow", "Flow"]]) { // the per-contract flow is each contract's session volume on live expirations — none here
+      const txt = await open(g, tab);
+      assert.match(txt, /Every expiration in the last chain read has passed — the latest was \d{4}-\d\d-\d\d, and the chain was read 18d ago \(.*No flow to show until the feed reads a fresh chain\./, `${tab} says why there is no flow: ${txt.slice(-400)}`);
+      assert.doesNotMatch(txt, /Nothing has traded on the selected expirations|fills in once the session is under way/, `${tab} does not promise flow that cannot come: ${txt.slice(-400)}`);
     }
     const seeker = await open("Map", "Heatseeker");
     assert.match(seeker, /Session map/, "the Heatseeker keeps its controls above the note, so the Session map stays reachable");

@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v73 beta";
+const KN_VERSION = "v74 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -2281,11 +2281,12 @@ function viewHeat(){
 // The feed stores a chain's nearest eight expirations; a chain read that outlives them all (the Cboe block of Nov 2026 did) has nothing left to price,
 // and every chain-derived tab should say that instead of "No strikes in range", "NaN DTE" or an empty grid.
 function chainExpired(){ const d = S.chain; return !!(d && !S.demo && d.rows?.length && !S.allExps.length); }
-function emptyStrikes(){
+function emptyStrikes(tail = "Nothing to price until the feed reads a fresh chain."){ // tail: what the tab is missing, e.g. "No flow to show until …"
   if (!chainExpired()) return h("div",{class:"empty"},"No strikes in range.");
   const d = S.chain, last = [...new Set(d.rows.map(r => r[0]))].sort().pop(), chainT = d.snapAt || (d.asOf ? Date.parse(String(d.asOf).replace(" ","T")) : 0);
-  return h("div",{class:"empty"}, `Every expiration in the last chain read has passed — the latest was ${last}${chainT ? `, and the chain was read ${agoWhen(chainT)}` : ""}. Nothing to price until the feed reads a fresh chain.`);
+  return h("div",{class:"empty"}, `Every expiration in the last chain read has passed — the latest was ${last}${chainT ? `, and the chain was read ${agoWhen(chainT)}` : ""}. ${tail}`);
 }
+const NO_FLOW_TAIL = "No flow to show until the feed reads a fresh chain."; // the flow tabs count each contract's session volume on live expirations — none once every expiration has passed
 const S_PROF = { m:"gex" };
 function viewProfile(){
   const c = S.calc, st0 = c.strikes; if (!st0.length) return emptyStrikes();
@@ -2900,6 +2901,7 @@ function viewFlow(){
     f ? h("span",{class:"badge"+(S.flowDemo?" demo":(f.live?" pro":""))}, S.flowDemo ? "Demo flow" : f.derived === "chain" ? "Session volume from the chain · 15-min delayed" : f.derived ? "Derived from volume · 15-min delayed" : f.live ? "Live" : "Collector offline") : null);
   box.append(filt);
   if (!f){ box.append(h("div",{class:"empty"},"Loading tape…")); return box; }
+  if (!f.trades.length && chainExpired()){ box.append(emptyStrikes(NO_FLOW_TAIL)); return box; }
   if (!f.trades.length){ box.append(h("div",{class:"empty"}, S.demo ? "No chain, no flow." : "Nothing has traded on the selected expirations yet. On the free feed this view is built from each contract's volume (no print tape), so it fills in once the session is under way.")); return box; }
   const sessionOnly = f.derived === "chain";
   const rows = f.trades.filter(t => t.prem >= S.flowMinPrem && (S.flowKind==="all" || t.kind===S.flowKind) && (S.flowSide==="all" || t.side===S.flowSide) && (S.flowCp==="all" || t.cp===S.flowCp) && (S.flowExp==="all" || t.exp===S.flowExp)).sort((a,b)=> sessionOnly ? b.prem-a.prem : b.t-a.t);
@@ -4509,6 +4511,7 @@ function viewContractFlow(){
   const rows = [...agg.values()].sort((x,y) => S.cfSort==="prem" ? y.prem-x.prem : S.cfSort==="n" ? y.n-x.n : S.cfSort==="ask" ? (y.ask/y.prem)-(x.ask/x.prem) : y.last-x.last);
   const spark = a => { if (a.pts.length < 2) return ""; const W = 90, H = 22, vmax = Math.max(1, ...a.pts.map(Math.abs)); const svg = svgEl("svg",{viewBox:`0 0 ${W} ${H}`, width:W, height:H}); const pts = a.pts.map((v,i)=>`${i/(a.pts.length-1)*W},${H/2 - v/vmax*(H/2-1)}`).join(" "); svg.append(svgEl("line",{x1:0,y1:H/2,x2:W,y2:H/2,stroke:"var(--rule2)"})); svg.append(svgEl("polyline",{points:pts, fill:"none", stroke: a.pts.at(-1) >= 0 ? "var(--pos)" : "var(--neg)", "stroke-width":1.4})); return svg; };
   const lean = a => { const n = a.bull - a.bear, d = a.bull + a.bear || 1; return n/d; };
+  if (!f.trades.length && chainExpired()){ box.append(emptyStrikes(NO_FLOW_TAIL)); return box; }
   if (!f.trades.length){ box.append(h("div",{class:"empty"}, S.demo ? "No chain, no flow." : "Nothing has traded on the selected expirations yet.")); return box; }
   box.append(h("div",{class:"ctl"}, h("span",null,`${rows.length} contracts ${f.derived === "chain" ? "traded today" : "printed"}`), h("label",null,"Expiry", h("select",{onchange:e=>{S.flowExp=e.target.value; renderTabs();}}, [["all","All"], ...[...new Set(f.trades.map(t=>t.exp))].sort().map(e=>[e,e.slice(5)])].map(([v,l])=>h("option",{value:v, selected:S.flowExp===v}, l)))),
     h("label",null,"Sort", h("select",{onchange:e=>{S.cfSort=e.target.value; renderTabs();}}, [["prem","Premium"],["n","Prints"],["ask","% at ask"],["last","Most recent"]].map(([v,l])=>h("option",{value:v, selected:S.cfSort===v}, l)))),
