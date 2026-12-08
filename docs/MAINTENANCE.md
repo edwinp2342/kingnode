@@ -50,6 +50,40 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-08 — scheduled run 26
+- Checked: 81 tests and smoke green before changes (no commits or issues from Edwin since run 25). Feed loop in progress on `d5f56da` (run
+  47980605059, the 5.5-hour handoff dispatched 22:40 ET Monday, cycle 69, overnight phase, index.json 0.9 min old at 00:10 ET; fast 77/77 with 0
+  fails, sweep 5048/5048, 0 429s, symbols 11438/5048 optionable with 197 new, macro hourly ok, hist 77/77 with 0 remaining, push 4.6 s; the
+  cancelled runs before it are the handoffs at 00:53 / 06:20 / 11:46 / 17:13 ET). The hourly watchdog cron fired twice Monday (03:25 and 17:57
+  ET, success each) — no false restart. Monday was a session, the first with every stored expiration expired: close-read.json is the 15:58 final
+  (v2, BALANCED D −15, +$1.94B net on $28.29B core, −$8.46B on $95.92B market, SPY 720.31 → 721.19 at 16:03, +0.122% — balanced and not flat, so no
+  verdict by design; the 15:50 call was BALANCED D −13 from 720.62, +0.079%, also no verdict; gamma stale as expected, "chain read before today's
+  open"). Friday's pair now carries `official: true` (728.08, verdicts unchanged). Record 5/11 on the 15:50 calls (C 2/8, B 1/1, D 2/2), unchanged
+  since neither Monday read was judged. anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 5.27 days (the weekly refresh is
+  due 12-09). macro (EFFR 3.89% on 12-04, yields 4/4 with 10y 5.004 vs prev 5.022, 30y 5.366; BLS November — payrolls −6K, unemployment 4.0%; CPI
+  Oct, `yoy13` 4.08; next rows FOMC Wed 12-09 14:00, CPI Thu 12-10 08:30) ok. breadth `day: 2026-12-07` (643 up / 2077 down, 69 points). scan 337
+  rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 438.8 h old, `fail` `b:ROKU` + the tier-B dozen `cb:*:http 403` — the Cboe outage's
+  nineteenth calendar day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a shallow clone of tonight's data branch
+  served as `data/` with the CDN unreachable: all 25 tab pairs across the six groups, no page errors, `__knErrors` empty, 0 CDN requests, every
+  panel grepped for NaN / undefined / null / [object Object] / Infinity — clean; the rail shows run 25's "No live expirations" state.
+- Found 1 (app): **the two flow views still promised flow that cannot come under the all-expired chain.** The Contract flow tab read "Nothing has
+  traded on the selected expirations yet." and the Flow tab's per-contract card ("SPX — today's options flow") "… so it fills in once the session
+  is under way" — but the tape is each contract's session volume on live expirations, and there are none until the feed reads a fresh chain. Same
+  class as run 25's chain-tab holes; the walk's grep did not catch it because the text is well-formed, only wrong.
+- Fixed: `emptyStrikes(tail)` takes the closing sentence ("Nothing to price until the feed reads a fresh chain." by default); both flow views use it
+  with `NO_FLOW_TAIL` ("No flow to show until the feed reads a fresh chain.") when `chainExpired()` and the tape is empty, so they read "Every
+  expiration in the last chain read has passed — the latest was 2026-12-01, and the chain was read 18d ago (Thu, Nov 19 5:15 PM). No flow to show
+  until the feed reads a fresh chain." test/expired-chain.test.mjs walks the two flow tabs too and asserts the note and the absence of the old
+  promise (fails on v73). README. App v74 (KN_VERSION, sw.js CACHE, index.html). Commit a1e6d92.
+- State: 81 tests green (the new assertions live in the existing expired-chain test), smoke clean; scripts/*.mjs unchanged so the loop was left
+  running; preview artifact republished (version 45 — the live page was byte-identical to the repo's v73 app.html inside the publisher's wrapper;
+  the publisher refused the first two attempts as "unviewed", the third went through; the 94 bundled snapshot files left in place). No backlog
+  item taken — the flow-tab fix was the night's work.
+- Not verified: github.io (unreachable from here); the flow notes on a live host or the published preview beyond the headless render; the
+  Institutions tab's "Options flow lean … Prints 0" row under the same condition (left as is — it is a count, not a promise); `HIST_SYMBOLS` on a
+  real run (still unset); Monday's provisional 721.19 close settles `official` on Tuesday's premarket quote; the hist weekly refresh due 12-09;
+  the FOMC afternoon (12-09) through the feed.
+
 ### 2026-12-07 — scheduled run 25
 - Checked: 80 tests and smoke green before changes (no commits or issues from Edwin since run 24). Feed loop in progress on `81ec69f` (run
   47722429851, the 5.5-hour handoff dispatched 19:26 ET Sunday, cycle 195 → 203 over the run, overnight phase, index.json 0.8–1.0 min old at
