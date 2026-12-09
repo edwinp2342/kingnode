@@ -290,6 +290,25 @@ test("latest print: regular price in regular hours, the extended bar after hours
   assert.equal(mk("post")({ ...q, last: 212.21, full: null, fullT: null }).session, "AH", "after hours, a print that sits on the close is still an after-hours print");
 });
 
+// ---------- the change beside a print: the day's change in regular hours, the move since the regular close in an extended session ----------
+test("print change: against the previous close live and at the close, against the regular close for an overnight / pre / after-hours print, the previous close for a streamed quote", () => {
+  const c = { Math, Number, isFinite }; vm.createContext(c); vm.runInContext(grab("printChange") + "\nthis.printChange = printChange;", c);
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
+  // 2026-12-09 00:10 ET: SPY's feed quote after Tuesday's close — price is Tuesday's close, prev still Monday's, full the overnight print
+  const spy = { symbol: "SPY", price: 724.36, prev: 721.14, last: 722.14, full: 719.88, fullT: 1, src: "feed" };
+  const ovn = c.printChange(spy, { price: 719.88, t: 1, session: "OVN" });
+  near(ovn.chg, -4.48, "overnight: the move since Tuesday's close, not Monday's"); near(ovn.pc, -4.48 / 724.36 * 100, "overnight pct"); assert.equal(ovn.basis, "close"); assert.equal(ovn.ext, true);
+  near(ovn.day.chg, 3.22, "the badge carries the regular session's own change"); near(ovn.day.pc, 3.22 / 721.14 * 100, "day pct");
+  near(c.printChange(spy, { price: 722.14, t: 1, session: "AH" }).chg, -2.22, "after hours: the after-hours print since the close");
+  near(c.printChange({ ...spy, full: 725.1 }, { price: 725.1, t: 1, session: "PRE" }).chg, 0.74, "pre-market: the pre-market print since the close");
+  const close = c.printChange(spy, { price: 724.36, t: 1, session: "CLOSE" }); near(close.chg, 3.22, "at the close: the day's change against the previous close"); assert.equal(close.basis, "prev"); assert.equal(close.day, null); assert.equal(close.ext, false);
+  near(c.printChange({ ...spy, price: 723 }, { price: 723, t: 1, session: "LIVE" }).chg, 1.86, "live: against the previous close");
+  const st = c.printChange({ symbol: "SPY", price: 722.14, prev: 721.14, last: 722.14, src: "stream" }, { price: 722.14, t: 1, session: "AH" });
+  near(st.chg, 1.0, "a streamed quote's price is the print itself, so the previous close stays its reference"); assert.equal(st.basis, "prev"); assert.equal(st.day, null);
+  const none = c.printChange({ symbol: "X", price: 0, prev: 0, src: "feed" }, { price: 10, t: 1, session: "OVN" }); assert.equal(none.ref, 0); assert.equal(none.chg, 0);
+  near(c.printChange({ symbol: "X", price: 0, prev: 9, src: "feed" }, { price: 10, t: 1, session: "OVN" }).chg, 1, "no regular close known: the previous close");
+});
+
 // ---------- broker quotes: Robinhood's connector payloads (recorded Oct 28, 2026) become Kingnode quotes and bars ----------
 test("broker: a Robinhood equity quote, index quote, previous close from daily bars, and bars in the feed's shape", () => {
   const c = { Math, Date, Number, Map, Set, Array, Object, isFinite, Intl, String, console, UV: {}, universeQuote: () => null };

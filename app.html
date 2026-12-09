@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v74 beta";
+const KN_VERSION = "v75 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -844,6 +844,19 @@ function latestPrint(q){
   return reg;
 }
 const SESSION_WORD = { LIVE:"live", CLOSE:"at the close", PRE:"pre-market", AH:"after hours", OVN:"overnight" };
+// The change printed beside a print. In regular hours and at the close: the day's change against the previous close. In an extended session
+// (pre-market, after hours, overnight): the print's move since the regular close — `prev` is Yahoo's previous close, which stays the close of
+// the session before last until the next open, so measuring an overnight print against it mixes the day's move with the overnight one
+// (2026-12-09 00:10 ET: SPY 719.88 read "−1.26 (−0.17%) ovn" against Monday's 721.14 while Tuesday had closed at 724.36 — the overnight move
+// was −4.48, −0.62%). A streamed quote carries the latest print as its `price` and no separate regular close, so it keeps the previous close.
+// `day` is the regular session's own change (close vs previous close) for the badge beside an extended print.
+function printChange(q, lp){
+  const ext = !!lp && lp.session !== "LIVE" && lp.session !== "CLOSE"; const px = lp ? lp.price : q.price;
+  const ref = ext && q.src !== "stream" && q.price > 0 ? q.price : (q.prev > 0 ? q.prev : 0);
+  const chg = ref ? px - ref : 0, pc = ref ? chg / ref * 100 : 0;
+  const day = ext && ref === q.price && q.prev > 0 ? { chg: q.price - q.prev, pc: (q.price - q.prev) / q.prev * 100 } : null;
+  return { ext, ref, chg, pc, day, basis: ext && ref === q.price ? "close" : "prev" };
+}
 // Feed health: data/index.json is written every cycle by the GitHub Actions loop. Stale during market hours = the loop died or GitHub never started it.
 let feedTimer = null;
 async function loadFeedStatus(){ await detectServer(); /* the host's own data/ (same-origin server, bundled preview) is chosen first, so the first health read and every later one use the same base */ const j = await snapshotJson("index.json", 6); if (j) S.feed = j; renderFeedBanner(); renderStatus(); clearTimeout(feedTimer); feedTimer = setTimeout(loadFeedStatus, 60000); }
@@ -920,12 +933,12 @@ function renderHeaderPrice(){
   const pxEl = document.getElementById("px"), chgEl = document.getElementById("chg"), el = document.getElementById("liveq"); if (!pxEl || !chgEl || !el) return;
   const d = S.chain; const q = bestQuote();
   const useQ = q && !q.demo && (!q.stale || S.demo || !d);
-  if (useQ){ const lp = latestPrint(q); const px = lp.price; const chg = q.prev > 0 ? px - q.prev : 0, pc = q.prev > 0 ? chg/q.prev*100 : 0; // the big number is the latest print in whatever session is on; the change is against the previous close
-    pxEl.textContent = fmt(px, px < 2 ? 4 : 2); chgEl.textContent = q.prev > 0 ? `${chg>=0?"+":""}${fmt(chg,2)} (${pct(pc)})` : ""; chgEl.className = "chg num " + (chg>=0?"up":"dn");
-    const extSess = lp.session !== "LIVE" && lp.session !== "CLOSE"; const ec = extSess ? px - q.price : 0; // extended sessions: the move since the regular close, as well
-    el.textContent = q.stale ? `STALE${lp.t ? " · " + whenLabel(lp.t) : ""}` : extSess ? `${lp.session} ${ec>=0?"+":""}${fmt(ec,2)} (${q.price ? pct(ec/q.price*100) : ""}) vs close ${fmt(q.price,2)}${lp.t ? " · " + whenLabel(lp.t) : ""}` : `${lp.session === "LIVE" ? "LIVE" : "CLOSE"}${lp.t ? " · " + whenLabel(lp.t) : ""}`;
-    el.title = q.stale ? `Feed stopped ${ageLabel(q.snapAt)} — this is the last print it saw, not a live price.` : `${SESSION_WORD[lp.session] || ""} · source: ${q.src || "feed"}${lp.session === "OVN" ? " · the 24-hour session (20:00–04:00 ET) prints a price but no bars; sampled every minute" : ""}${d && !S.demo && Math.abs(d.spot / px - 1) > 0.0005 ? ` · the chain was priced at ${fmt(d.spot, 2)}` : ""}`;
-    el.className = "badge " + (q.stale ? "warn" : extSess ? (ec >= 0 ? "up" : "dn") : (chg >= 0 ? "up" : "dn")); el.style.textTransform = "none"; el.hidden = false; renderBbo(q); }
+  if (useQ){ const lp = latestPrint(q); const px = lp.price; const { ext: extSess, ref, chg, pc, day, basis } = printChange(q, lp); // the big number is the latest print in whatever session is on; the change is against the previous close, or in an extended session against the regular close (printChange)
+    pxEl.textContent = fmt(px, px < 2 ? 4 : 2); chgEl.textContent = ref ? `${chg>=0?"+":""}${fmt(chg,2)} (${pct(pc)})` : ""; chgEl.className = "chg num " + (chg>=0?"up":"dn");
+    const dayNote = day ? `${day.chg>=0?"+":""}${fmt(day.chg,2)} (${pct(day.pc)}) on the day` : ""; // beside an extended print: where the regular session closed and what it did
+    el.textContent = q.stale ? `STALE${lp.t ? " · " + whenLabel(lp.t) : ""}` : extSess ? `${lp.session}${basis === "close" ? ` vs close ${fmt(q.price,2)}${dayNote ? ", " + dayNote : ""}` : " vs previous close"}${lp.t ? " · " + whenLabel(lp.t) : ""}` : `${lp.session === "LIVE" ? "LIVE" : "CLOSE"}${lp.t ? " · " + whenLabel(lp.t) : ""}`;
+    el.title = q.stale ? `Feed stopped ${ageLabel(q.snapAt)} — this is the last print it saw, not a live price.` : `${SESSION_WORD[lp.session] || ""} · source: ${q.src || "feed"}${extSess ? (basis === "close" ? " · the change is this print's move since the regular close" : " · the change is against the previous close") : ""}${lp.session === "OVN" ? " · the 24-hour session (20:00–04:00 ET) prints a price but no bars; sampled every minute" : ""}${d && !S.demo && Math.abs(d.spot / px - 1) > 0.0005 ? ` · the chain was priced at ${fmt(d.spot, 2)}` : ""}`;
+    el.className = "badge " + (q.stale ? "warn" : (chg >= 0 ? "up" : "dn")); el.style.textTransform = "none"; el.hidden = false; renderBbo(q); }
   else if (d && !S.demo){ renderBbo(null); pxEl.textContent = fmt(d.spot, 2); const pc = d.changePct != null ? d.changePct : (d.spot && d.change != null && d.spot !== d.change ? d.change/(d.spot - d.change)*100 : 0); chgEl.textContent = `${d.change>=0?"+":""}${fmt(d.change,2)} (${pct(pc)})`; chgEl.className = "chg num " + (d.change>=0?"up":"dn"); el.hidden = true; } // Cboe's own percent: after hours its spot is the AH print while its change is the session's, so recomputing from the two would be wrong
   else { renderBbo(null); pxEl.textContent = "—"; chgEl.textContent = NAMES.has(S.sym) ? (RH.state === "asking" || RH.state === "starting" ? "waiting for Robinhood…" : RH.unavailable.has(S.sym) && rhAvailable() ? "no quote — Robinhood does not serve " + S.sym + " through its connector" : "no quote yet") : "unknown ticker"; chgEl.className = "chg hint"; el.hidden = true; }
 }
@@ -946,8 +959,9 @@ function renderTape(){
   const el = document.getElementById("tapeIn"); if (!el) return;
   const items = TAPE.map(sym => tapeQuotes.get(sym)).filter(Boolean);
   if (!items.length){ el.className = "tape-in"; el.replaceChildren(h("span",{class:"tq"}, h("small",null,"loading tape…"))); return; }
-  const chip = q => { const lp = latestPrint(q); const px = lp.price; const hasPrev = q.prev > 0; const chg = hasPrev ? px - q.prev : 0, pc = hasPrev ? chg/q.prev*100 : 0, up = chg >= 0; const extSess = lp.session !== "LIVE" && lp.session !== "CLOSE"; // the latest print in any session, change against the previous close (none until the previous close is known)
-    return h("span",{class:"tq" + (q.stale ? " stale" : ""), title:TAPE_NAMES[q.symbol] + (q.demo ? " · demo" : q.stale ? ` · STALE — feed stopped ${ageLabel(q.snapAt)}, last print ${whenLabel(q.t)}` : ` · ${SESSION_WORD[lp.session] || ""}${lp.t ? " " + whenLabel(lp.t) : ""}${extSess ? ` · close ${fmt(q.price,2)}` : ""}${q.src ? " · " + q.src : ""}`), onclick:()=>goSym(q.symbol)}, h("b",null,q.symbol), h("span",{class:"p"}, fmt(px, 2)), hasPrev ? h("span",{class:up?"c":"d"}, `${up?"+":""}${fmt(chg,2)} (${up?"+":""}${fmt(pc,2)}%)`) : null, extSess ? h("span",{class:"ext"}, lp.session.toLowerCase()) : null, q.demo ? h("small",null,"demo") : q.stale ? h("small",{class:"warn"},"stale") : null); };
+  const chip = q => { const lp = latestPrint(q); const px = lp.price; const { ext: extSess, ref, chg, pc, day, basis } = printChange(q, lp); const hasPrev = ref > 0, up = chg >= 0; // the latest print in any session; the change against the previous close, or in an extended session against the regular close (none until a reference is known)
+    const basisNote = extSess ? (basis === "close" ? ` · vs close ${fmt(q.price,2)}${day ? ` (${day.chg>=0?"+":""}${fmt(day.chg,2)}, ${pct(day.pc)} on the day)` : ""}` : " · vs previous close") : "";
+    return h("span",{class:"tq" + (q.stale ? " stale" : ""), title:TAPE_NAMES[q.symbol] + (q.demo ? " · demo" : q.stale ? ` · STALE — feed stopped ${ageLabel(q.snapAt)}, last print ${whenLabel(q.t)}` : ` · ${SESSION_WORD[lp.session] || ""}${lp.t ? " " + whenLabel(lp.t) : ""}${basisNote}${q.src ? " · " + q.src : ""}`), onclick:()=>goSym(q.symbol)}, h("b",null,q.symbol), h("span",{class:"p"}, fmt(px, 2)), hasPrev ? h("span",{class:up?"c":"d"}, `${up?"+":""}${fmt(chg,2)} (${up?"+":""}${fmt(pc,2)}%)`) : null, extSess ? h("span",{class:"ext"}, lp.session.toLowerCase()) : null, q.demo ? h("small",null,"demo") : q.stale ? h("small",{class:"warn"},"stale") : null); };
   const once = items.map(chip), twice = items.map(chip);
   el.className = "tape-in anim"; el.replaceChildren(...once, ...twice);
 }
