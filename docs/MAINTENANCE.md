@@ -50,6 +50,44 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-09 — scheduled run 27
+- Checked: 81 tests and smoke green before changes (no commits or issues from Edwin since run 26). Feed loop in progress on `efcccb8` (run
+  48204826265, the 5.5-hour handoff dispatched 20:26 ET Tuesday, cycle 177, overnight phase, index.json 0.9 min old at 00:10 ET; fast 77/77 with 0
+  fails, sweep 5054/5054, 0 429s, symbols 11440/5054 optionable with 202 new, macro hourly ok, push 4.9 s; the cancelled runs before it are the
+  handoffs at 04:06 / 09:33 / 14:59 ET). The hourly watchdog cron fired twice Tuesday (03:16 and 15:36 ET, success each) — no false restart.
+  Tuesday was a session: close-read.json is the 15:58 final (v2, BALANCED D +10, −$1.15B net on $22.45B core, +$5.21B on $74.34B market, SPY
+  724.57 → 724.37 at 16:03, −0.028% — flat, so the final is a hit; the 15:50 call was BALANCED D −5 from 724.78, −0.057%, down, not judged;
+  gamma stale as expected). Monday's pair now carries `official: true` (721.19, verdicts unchanged — Tuesday's quote later showed `prev` 721.14,
+  a 5-cent Yahoo wobble that moves no verdict). Record 5/11 on the 15:50 calls (C 2/8, B 1/1, D 2/2), unchanged. anomalies.json 2026-11-19
+  (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 6.27 days (the weekly refresh falls due today, 12-09). macro (EFFR 3.89% on 12-07, yields 4/4
+  with 10y 5.004 flat, 30y 5.367; BLS November — payrolls −6K, unemployment 4.0%; CPI Oct, `yoy13` 4.08; next rows FOMC Wed 12-09 14:00, CPI Thu
+  12-10 08:30) ok. breadth `day: 2026-12-08` (1277 up / 1433 down, 67 points). scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt
+  462.8 h old, `fail` `b:ROKU` + the tier-B dozen `cb:*:http 403` — the Cboe outage's twentieth calendar day, no decision on the Backlog proposal
+  yet. Rendered app.html headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all 32 tab pairs
+  across the six groups, no page errors, `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] /
+  Infinity — clean; the rail shows run 25's "No live expirations" state.
+- Found 1 (app): **an extended-session print's change was measured against Yahoo's previous close, not the session that just closed.** At 00:10
+  ET the tape read "SPY 719.88 −1.26 (−0.17%) ovn" and the header the same number: the overnight print paired with Monday's close (721.14) while
+  Tuesday had closed at 724.36 — the overnight move was −4.48 (−0.62%); QQQ, IWM and DIA likewise. The feed's `prev` is Yahoo's previous close,
+  which stays the close of the session before last until the next open, so from the bell to ~04:00 ET every after-hours and overnight print
+  mixed the day's move with the extended one, and the number jumped when Yahoo rolled `prev`. The header's badge already carried the right
+  move ("OVN −4.48 (−0.62%) vs close 724.36") beside the wrong one.
+- Fixed: `printChange(q, lp)` gives the header and the tape chips one rule: the previous close live and at the close; the regular close
+  (`q.price`) for a pre-market, after-hours or overnight print; the previous close for a streamed quote, whose `price` is the print itself. The
+  badge beside an extended print now says where the regular session closed and what it did ("OVN vs close 724.36, +3.22 (+0.45%) on the day ·
+  12:10 AM") instead of repeating the move; the chip tooltip carries the same note. The day-change sites elsewhere (watchlist, movers, Ava's
+  context, the Robinhood chain's change) compare the regular close with the previous close and were right already — untouched. New test in
+  test/math.test.mjs (overnight / AH / pre / close / live / stream / no-reference cases; fails on v74). README (test count 82, the symbol-row
+  line). App v75 (KN_VERSION, sw.js CACHE, index.html). Commit eac8f77.
+- State: 82 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 46 — the live
+  page was byte-identical to the repo's v74 app.html inside the publisher's wrapper; the publisher refused the first two attempts as "unviewed",
+  the third went through; the 94 bundled snapshot files left in place). No backlog item taken — the print-change fix was the night's work.
+- Not verified: github.io (unreachable from here); the new header and chip text on a live host or the published preview beyond the headless
+  render (SPY header and tape checked there); the pre-market branch against a real 04:00–09:30 quote (synthetic only — Yahoo's `prev` should
+  equal `price` by then, which the rule handles either way); a streamed (proxy) quote in an extended session (unit test only); `HIST_SYMBOLS` on
+  a real run (still unset); Tuesday's provisional 724.37 close settles `official` on Wednesday's premarket quote; the hist weekly refresh due
+  today; the FOMC afternoon (12-09) through the feed.
+
 ### 2026-12-08 — scheduled run 26
 - Checked: 81 tests and smoke green before changes (no commits or issues from Edwin since run 25). Feed loop in progress on `d5f56da` (run
   47980605059, the 5.5-hour handoff dispatched 22:40 ET Monday, cycle 69, overnight phase, index.json 0.9 min old at 00:10 ET; fast 77/77 with 0
