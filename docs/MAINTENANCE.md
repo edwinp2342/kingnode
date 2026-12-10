@@ -50,6 +50,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-10 — scheduled run 28
+- Checked: 82 tests and smoke green before changes (no commits or issues from Edwin since run 27). Feed loop in progress on `9b3b98f` (run
+  48473562121, the 5.5-hour handoff dispatched 23:39 ET Wednesday, cycle 23, overnight phase, index.json 0.9 min old at 00:09 ET; fast 77/77 with 0
+  fails, sweep 5057/5057, 0 429s, symbols 11445/5057 optionable with 212 new, macro hourly ok, push 4.0 s; the cancelled run before it is the 18:12
+  ET handoff). The hourly watchdog cron fired Wednesday 16:13 ET (success, 12 s) — no false restart. Wednesday (FOMC) was a session: close-read.json
+  is the 15:58 final (v2, BUY A +100 — the first A-grade final; +$9.18B net on $30.65B core, +$45.20B on $125.81B market, SPY 723.32 → 724.69 at
+  16:03, +0.189% — a hit; the 15:50 call was BUY B +59 from 721.12, +0.495%, also a hit; gamma stale as expected). Tuesday's pair now carries
+  `official: true` (724.37, verdicts unchanged). Record 6/12 on the 15:50 calls (C 2/8, B 2/2, D 2/2); the 15:58 reads 7/15 (A 1/5). anomalies.json
+  2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, the weekly refresh ran Wednesday 17:58 ET (oldest 0.3 days). macro (EFFR 3.89% on 12-08 —
+  the FOMC afternoon's print lands with Thursday's NY Fed file; yields 4/4 with 10y 4.937 vs prev 5.004, 30y 5.312; BLS November — payrolls −6K,
+  unemployment 4.0%; CPI Oct, `yoy13` 4.08; next rows CPI Thu 12-10 08:30, PPI 12-15, quad witching 12-18) ok. breadth `day: 2026-12-09` (1635 up /
+  1089 down, 67 points). scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 486.8 h old, `fail` `b:ROKU` + the tier-B dozen
+  `cb:*:http 403` — the Cboe outage's twenty-first calendar day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a
+  shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all 32 tab pairs across the six groups, no page errors,
+  `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] / Infinity — clean; run 27's print-change
+  rule confirmed on the live overnight tape (SPY 719.29 −5.46 (−0.75%) ovn against the 724.75 regular close, not Yahoo's `prev`).
+- Found 0 bugs. Improvement (the one left open in run 26): **the Institutions tab's options-flow lean read "Prints 0" and nothing else under the
+  all-expired chain** while the two flow views said why. Now it opens with the same sentence (`expiredWhy()`, shared with `emptyStrikes()`) and
+  "No prints to lean on until the feed reads a fresh chain." The first cut folded away with Help off — `renderTabs()` hides hints over 150
+  characters inside a card with a `.kv` as explanations — so the note carries `class="hint state"` and the folder skips `.state` (a message about
+  what the data is, not help text). test/expired-chain.test.mjs serves synthetic SPX daily and 5-minute bars (the tab needs bars to render at
+  all) and walks the Institutions tab with Help on and off (fails on v75). README (test list). App v76 (KN_VERSION, sw.js CACHE, index.html).
+  Commit 0661ba8.
+- State: 82 tests green (the new assertions live in the existing expired-chain test), smoke clean; scripts/*.mjs unchanged so the loop was left
+  running; preview artifact republished (version 47 — the live page was byte-identical to the repo's v75 app.html inside the publisher's wrapper;
+  the publisher refused the first two attempts as "unviewed", the third went through; the 94 bundled snapshot files left in place). No other
+  backlog item taken. Yahoo is unreachable from this environment, so the sector-map feed change (Backlog) cannot be verified here and stays a
+  proposal.
+- Not verified: github.io (unreachable from here); the Institutions note on a live host or the published preview beyond the headless render; the
+  same card for a non-index ticker with FINRA short volume and prints (SPX only rendered); `HIST_SYMBOLS` on a real run (still unset);
+  Wednesday's provisional 724.69 close settles `official` on Thursday's premarket quote (the regular print already reads 724.75 — verdicts hold
+  either way); the CPI morning (12-10 08:30) through the feed.
+
 ### 2026-12-09 — scheduled run 27
 - Checked: 81 tests and smoke green before changes (no commits or issues from Edwin since run 26). Feed loop in progress on `efcccb8` (run
   48204826265, the 5.5-hour handoff dispatched 20:26 ET Tuesday, cycle 177, overnight phase, index.json 0.9 min old at 00:10 ET; fast 77/77 with 0
