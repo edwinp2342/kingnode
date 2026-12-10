@@ -4,7 +4,8 @@
 // "0 strikes · ATM straddle 0.00", the Heatseeker a header row "across 0 expiries", and Positioning / Gamma profile a misleading "No strikes
 // in range." — none said why. The Brief tab also printed a literal "null" under "No brief yet" (`box.append(card, null)`). Before 2026-12-08 the
 // Contract flow tab and the Flow tab's per-contract card still said "Nothing has traded on the selected expirations yet … fills in once the
-// session is under way" — flow that cannot come, since the tape is each contract's session volume on live expirations.
+// session is under way" — flow that cannot come, since the tape is each contract's session volume on live expirations. Before 2026-12-10 the
+// Institutions tab's options-flow lean showed "Prints 0" with no word on why.
 // Needs the pre-installed Playwright; skipped where it is not resolvable (CI runs only the math tests).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,6 +25,9 @@ function expiredChain(now) {
   }
   return { symbol: "SPX", spot, asOf: new Date(now - 18 * 86400e3).toISOString().slice(0, 19).replace("T", " "), delayed: true, source: "cboe-delayed", change: -147.8, changePct: -2.02, rows, cols: 11, snapshotAt: now - 18 * 86400e3 };
 }
+function bars(now, step, n, spot = 7175.83) { // flat synthetic bars so the Institutions tab has something real to measure
+  return { symbol: "SPX", bars: Array.from({ length: n }, (_, i) => { const t = now - (n - i) * step, px = spot + Math.sin(i) * 5; return [t, px - 1, px + 3, px - 3, px, 1e8 + (i % 7) * 1e7]; }) };
+}
 
 test("app: a chain whose expirations have all passed says so on every chain and flow tab, and the Brief tab prints no stray null", async (t) => {
   let pw; try { pw = createRequire(import.meta.url)("playwright"); } catch { t.skip("playwright not installed"); return; }
@@ -31,6 +35,7 @@ test("app: a chain whose expirations have all passed says so on every chain and 
   const now = Date.now();
   const index = JSON.stringify({ at: now - 30e3, cycle: 7, phase: "overnight", chainAt: now - 18 * 86400e3, next: 60000, ok: [], fail: [], fast: { at: now - 30e3, n: 77, nFail: 0, r429: 0 } });
   const chain = JSON.stringify(expiredChain(now));
+  const daily = JSON.stringify(bars(now, 86400e3, 40)), intra = JSON.stringify(bars(now, 300e3, 60));
   const br = await pw.chromium.launch(); const pg = await br.newPage({ viewport: { width: 1280, height: 900 } });
   const errs = []; pg.on("pageerror", e => errs.push(String(e).slice(0, 200)));
   try {
@@ -40,6 +45,8 @@ test("app: a chain whose expirations have all passed says so on every chain and 
       if (url.startsWith("http://t/app.html")) return route.fulfill({ status: 200, contentType: "text/html", body: app });
       if (url.startsWith("http://t/data/index.json")) return route.fulfill({ status: 200, contentType: "application/json", body: index });
       if (url.startsWith("http://t/data/SPX.json")) return route.fulfill({ status: 200, contentType: "application/json", body: chain });
+      if (url.startsWith("http://t/data/SPX-daily.json")) return route.fulfill({ status: 200, contentType: "application/json", body: daily });
+      if (url.startsWith("http://t/data/SPX-bars.json")) return route.fulfill({ status: 200, contentType: "application/json", body: intra });
       if (url.includes("/api/")) return route.fulfill({ status: 502, contentType: "application/json", body: '{"error":"x"}' });
       return route.fulfill({ status: 404, body: "" });
     });
@@ -63,6 +70,13 @@ test("app: a chain whose expirations have all passed says so on every chain and 
       assert.match(txt, /Every expiration in the last chain read has passed — the latest was \d{4}-\d\d-\d\d, and the chain was read 18d ago \(.*No flow to show until the feed reads a fresh chain\./, `${tab} says why there is no flow: ${txt.slice(-400)}`);
       assert.doesNotMatch(txt, /Nothing has traded on the selected expirations|fills in once the session is under way/, `${tab} does not promise flow that cannot come: ${txt.slice(-400)}`);
     }
+    const inst = await open("Flow", "Institutions"); // the options-flow lean counts the same prints — "Prints 0" alone said nothing about why (2026-12-10)
+    assert.match(inst, /Prints 0 Every expiration in the last chain read has passed — the latest was \d{4}-\d\d-\d\d, and the chain was read 18d ago \(.*No prints to lean on until the feed reads a fresh chain\./, `Institutions says why the flow lean has no prints: ${inst.slice(0, 700)}`);
+    assert.doesNotMatch(inst, /From today's volume per contract/, `no "from today's volume" note on a card with no prints: ${inst.slice(0, 700)}`);
+    await pg.evaluate(() => document.getElementById("helpBtn").click()); await pg.waitForTimeout(400); // Help off folds long hints inside cards away — a state message is not help text
+    const instNoHelp = await pg.evaluate(() => document.querySelector("#panel").innerText.replace(/\s+/g, " "));
+    assert.match(instNoHelp, /Prints 0 Every expiration in the last chain read has passed/, `the note stays with Help off: ${instNoHelp.slice(0, 700)}`);
+    await pg.evaluate(() => document.getElementById("helpBtn").click()); await pg.waitForTimeout(400);
     const seeker = await open("Map", "Heatseeker");
     assert.match(seeker, /Session map/, "the Heatseeker keeps its controls above the note, so the Session map stays reachable");
     assert.doesNotMatch(seeker, /chain \d{1,2}:\d\d [AP]M ·/, `the Heatseeker's chain time carries the date once the chain is days old: ${seeker.slice(0, 400)}`);

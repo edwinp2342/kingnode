@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v75 beta";
+const KN_VERSION = "v76 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -2166,7 +2166,7 @@ function renderTabsNow(){
     h("div",{class:"tabs-secondary"}, ...(groups.find(g => g.name === curGroup)?.tabs || []).map(id => h("button",{class:"tab",role:"tab","aria-selected":String(S.tab===id), onclick:()=>{S.tab=id; renderTabs();}}, label[id]))));
   const p = document.getElementById("panel");
   { const tip = document.getElementById("tip"); if (tip) tip.style.display = "none"; } // a hover tooltip must not outlive the cell it described
-  queueMicrotask(() => { for (const el of p.querySelectorAll("p.hint, span.hint, div.hint")){ if ((el.textContent||"").length <= 150) continue; const box = el.closest(".card") || el.parentElement; if (box && !box.querySelector("table, svg, canvas, .kv, .grid2, .lvl, .qk, input, select, .exps, .ctl, .hsg-wrap")) continue; el.classList.add("helptext"); } }); // long explanations fold away with Help off — unless the explanation is all the card has (an empty-state message is not help text)
+  queueMicrotask(() => { for (const el of p.querySelectorAll("p.hint, span.hint, div.hint")){ if ((el.textContent||"").length <= 150 || el.classList.contains("state")) continue; /* .state: a message about what the data is, not an explanation — stays with Help off */ const box = el.closest(".card") || el.parentElement; if (box && !box.querySelector("table, svg, canvas, .kv, .grid2, .lvl, .qk, input, select, .exps, .ctl, .hsg-wrap")) continue; el.classList.add("helptext"); } }); // long explanations fold away with Help off — unless the explanation is all the card has (an empty-state message is not help text)
   if (S.tab === "seeker") { p.replaceChildren(viewSeeker()); return; }
   if (S.tab === "halal") { p.replaceChildren(viewHalal()); loadHalalQuotes(); return; }
   if (S.tab === "ideas") { p.replaceChildren(viewIdeas()); if (!ID.spy) loadSpyDaily().then(() => { if (S.tab === "ideas" && ID.spy) renderTabs({soft:true}); }); return; }
@@ -2295,12 +2295,16 @@ function viewHeat(){
 // The feed stores a chain's nearest eight expirations; a chain read that outlives them all (the Cboe block of Nov 2026 did) has nothing left to price,
 // and every chain-derived tab should say that instead of "No strikes in range", "NaN DTE" or an empty grid.
 function chainExpired(){ const d = S.chain; return !!(d && !S.demo && d.rows?.length && !S.allExps.length); }
+function expiredWhy(){ // the one sentence every chain-derived view opens with once chainExpired(): which expiration was the last and when the chain was read
+  const d = S.chain, last = [...new Set(d.rows.map(r => r[0]))].sort().pop(), chainT = d.snapAt || (d.asOf ? Date.parse(String(d.asOf).replace(" ","T")) : 0);
+  return `Every expiration in the last chain read has passed — the latest was ${last}${chainT ? `, and the chain was read ${agoWhen(chainT)}` : ""}.`;
+}
 function emptyStrikes(tail = "Nothing to price until the feed reads a fresh chain."){ // tail: what the tab is missing, e.g. "No flow to show until …"
   if (!chainExpired()) return h("div",{class:"empty"},"No strikes in range.");
-  const d = S.chain, last = [...new Set(d.rows.map(r => r[0]))].sort().pop(), chainT = d.snapAt || (d.asOf ? Date.parse(String(d.asOf).replace(" ","T")) : 0);
-  return h("div",{class:"empty"}, `Every expiration in the last chain read has passed — the latest was ${last}${chainT ? `, and the chain was read ${agoWhen(chainT)}` : ""}. ${tail}`);
+  return h("div",{class:"empty"}, `${expiredWhy()} ${tail}`);
 }
 const NO_FLOW_TAIL = "No flow to show until the feed reads a fresh chain."; // the flow tabs count each contract's session volume on live expirations — none once every expiration has passed
+const NO_PRINTS_TAIL = "No prints to lean on until the feed reads a fresh chain."; // the Institutions tab's options-flow lean counts the same prints
 const S_PROF = { m:"gex" };
 function viewProfile(){
   const c = S.calc, st0 = c.strikes; if (!st0.length) return emptyStrikes();
@@ -4602,7 +4606,7 @@ function viewInst(){
     h("div",{style:{position:"relative",height:"10px",borderRadius:"5px",background:"linear-gradient(90deg,var(--neg),var(--rule) 50%,var(--pos))",marginTop:"4px"}}, h("div",{style:{position:"absolute",left:`calc(${(score+100)/2}% - 6px)`,top:"-3px",width:"12px",height:"16px",borderRadius:"3px",background:"var(--ink)"}})));
   box.append(h("div",{class:"grid2",style:{marginBottom:"14px"}},
     card("Institutional lean (composite)", [parts.length ? gauge : h("p",{class:"hint"},"No real inputs yet."), h("p",{class:"hint",style:{margin:0}}, parts.length ? `From ${parts.join(", ")}. ${score > 25 ? "Big money is net buying." : score < -25 ? "Big money is net selling." : "No strong lean — positioning, not conviction, is driving price."}` : "Nothing real to blend: no bars, no prints, no short-volume file for this ticker yet.")]),
-    card("Options flow lean (prints ≥ $25K)", [h("div",{class:"kv"}, h("div",null,h("span",null,"Bullish premium (calls bought, puts sold)"),h("span",{class:"c"},money(bull))), h("div",null,h("span",null,"Bearish premium (puts bought, calls sold)"),h("span",{class:"p"},money(bear))), h("div",null,h("span",null,"Net lean"),h("span",{class:lean>=0?"c":"p"},`${lean>=0?"+":""}${fmt(lean*100,0)}%`)), h("div",null,h("span",null,"Prints"),h("span",null,tr.length))), S.flowDemo ? h("p",{class:"hint",style:{margin:"8px 0 0"}},"Demo prints — run the collector for live flow.") : S.flow?.derived === "chain" ? h("p",{class:"hint",style:{margin:"8px 0 0"}},"From today's volume per contract; side = where the last print sat in the quote. Weak evidence of direction, real evidence of where the money went.") : null])));
+    card("Options flow lean (prints ≥ $25K)", [h("div",{class:"kv"}, h("div",null,h("span",null,"Bullish premium (calls bought, puts sold)"),h("span",{class:"c"},money(bull))), h("div",null,h("span",null,"Bearish premium (puts bought, calls sold)"),h("span",{class:"p"},money(bear))), h("div",null,h("span",null,"Net lean"),h("span",{class:lean>=0?"c":"p"},`${lean>=0?"+":""}${fmt(lean*100,0)}%`)), h("div",null,h("span",null,"Prints"),h("span",null,tr.length))), S.flowDemo ? h("p",{class:"hint",style:{margin:"8px 0 0"}},"Demo prints — run the collector for live flow.") : !tr.length && chainExpired() ? h("p",{class:"hint state",style:{margin:"8px 0 0"}}, `${expiredWhy()} ${NO_PRINTS_TAIL}`) : S.flow?.derived === "chain" ? h("p",{class:"hint",style:{margin:"8px 0 0"}},"From today's volume per contract; side = where the last print sat in the quote. Weak evidence of direction, real evidence of where the money went.") : null])));
   box.append(h("div",{class:"grid2",style:{marginBottom:"14px"}},
     card("Money flow (stock)", [h("div",{class:"kv"}, h("div",null,h("span",null,"Relative volume today"),h("span",{class:rvol>1.3?"c":""},fmt(rvol,2)+"×")), h("div",null,h("span",null,"Chaikin money flow (20d)"),h("span",{class:cmf20>=0?"c":"p"},fmt(cmf20,3))), h("div",null,h("span",null,"A/D line, 10-day change"),h("span",{class:adTrend>=0?"c":"p"},(adTrend>=0?"+":"")+fmt(adTrend/1e6,1)+"M")), h("div",null,h("span",null,"Price, 10 days"),h("span",{class:px10>=0?"c":"p"},pct(px10*100))), h("div",null,h("span",null,"Price vs VWAP today"),h("span",{class:vwDev>=0?"c":"p"},pct(vwDev)))), h("p",{class:"hint",style:{margin:"8px 0 0"}}, divergence + ".")]),
     card("Off-exchange short volume (FINRA)", [!sv.length ? h("p",{class:"hint",style:{margin:0}}, INDEX_SYMS.has(S.sym) ? `${S.sym} is an index — nothing trades off-exchange, so FINRA has no short-volume file for it. Look at SPY or QQQ for the ETF's.` : "No FINRA file for this ticker yet. The feed pulls FINRA's daily consolidated short-volume file every hour (published after the close), so this fills in on the next cycle for stocks and ETFs.") : h("div",{style:{display:"flex",alignItems:"flex-end",gap:"4px",height:"70px",margin:"6px 0"}}, sv.map(x => h("div",{title:`${x.date}: ${fmt(x.ratio*100,1)}% short of ${fmt(x.totalVol)}`, style:{flex:1,height:(x.ratio*100)+"%",background:x.ratio>svAvg?"var(--neg)":"var(--pos)",borderRadius:"3px 3px 0 0",opacity:.85}}))),
