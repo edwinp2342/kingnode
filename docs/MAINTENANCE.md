@@ -32,6 +32,12 @@ most one small improvement from the backlog when everything is clean. Each run a
   Variables; comma-separated) adds names without a code change; the tier-B list is re-picked from the sweep every 15 minutes, so a static
   list of the names Edwin researches most is the sane first step. Making the feed follow the tier-B list on its own is a feed change for a
   night when Edwin says so.
+- Proposal: **the market factor is lost at a handoff.** `CR.sweeps` (the 5-minute sweep deltas the closing read's whole-market factor
+  sums over the last 30 minutes) lives only in the run's memory, so a successor that boots inside the 15:50–16:00 window grades the close with
+  `market: null` (12-10, both rebuilt reads). Fix: write the last 16 sweep deltas to `data/close-sweeps.json` on each regular-phase sweep, add
+  it to `SEED_FILES`, and seed `CR.sweeps` from it at boot when its newest row is under 35 minutes old. Feed change, one night; a run with a
+  handoff near the close would then grade the same way as an unbroken one. Separately, the handoff itself could avoid 15:45–16:05 (dispatch
+  early when `end − HANDOFF_MIN` falls in that window) — a smaller change, same night.
 - Suspicious flow: per-sector roll-up (which sectors are drawing the money today).
 - Macro tab: FRED series as Lab features once a FRED key is configured.
 - Docs: keep README's feature list and test counts current.
@@ -49,6 +55,38 @@ most one small improvement from the backlog when everything is clean. Each run a
   the card then sums premium by sector. Two nights' work (feed + app), not one.
 
 ## Entries
+
+### 2026-12-11 — scheduled run 29
+- Checked: 82 tests and smoke green before changes (no commits or issues from Edwin since run 28). Feed loop in progress on `aaccd78` (run
+  48697983395, the 5.5-hour handoff dispatched 21:25 ET Thursday, cycle 131, overnight phase, index.json 0.8 min old at 00:09 ET; fast 77/77 with
+  0 fails, sweep 5053/5053, 0 429s, symbols 11460/5053 optionable with 226 new, macro hourly ok, push 4.2 s). The hourly watchdog cron fired
+  Thursday 22:35 ET (success) — no false restart. Thursday (CPI) was a −3% session: SPY 724.75 → 703.72, breadth `day: 2026-12-10` 222 up / 2501
+  down, up-dollar 10%. close-read.json is the 15:58 final (v2, SELL B −56, −$5.94B net on $39.57B core, **market factor null**, SPY 703.26 →
+  703.72 at 16:03, +0.065% — a miss) — and the 15:50 call on file was byte-for-byte the same read, both with `at` 15:59:21 ET: see Found.
+  Wednesday's pair now carries `official: true` (724.69, verdicts unchanged). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77,
+  oldest 1.26 days (Wednesday's weekly refresh). macro (EFFR 3.89% on 12-09; yields 4/4 with 10y 4.929 vs prev 4.937, 30y 5.303; BLS November —
+  payrolls −6K, unemployment 4.0%; **CPI November landed through the feed**: index 337.196, m/m −0.08, y/y 3.73, core 2.93; next rows PPI 12-15,
+  quad witching 12-18, GDP/PCE 12-23) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 510.8 h old, `fail` `b:ROKU` + the
+  tier-B dozen `cb:*:http 403` — the Cboe outage's twenty-second calendar day, no decision on the Backlog proposal yet.
+- Found 1 (feed): **a handoff at 15:58 rebuilt both closing reads from 15:59's tape and overwrote the real 15:50 call.** Thursday's run had
+  started 10:32 ET, so its 330-minute loop ended 16:02 and the successor was dispatched at 15:58:50. The predecessor had taken the 15:50 call
+  (BALANCED D −4, $2.57B net buying on $24.42B) and the 15:58 final (SELL B −41) on time — the run log shows both — but the successor booted at
+  15:59:21 with `CR.done` empty, so `closeReadDue()` owed it a "missed" call plus the final; it built both from the same 15:59 tape (no sweeps in
+  memory → `market: null`) and `record()` replaced the reads on file. The record then judged a 15:59 SELL as a 15:50 call: a miss, 6/13.
+- Fixed: `closeReadDone(reads, date)` in scripts/close-read.mjs reads the day's labels off close-reads.json (a final on file wins over a call;
+  pre-`kind` reads go by label), and `closingRead()` seeds `done` from it when the run has no memory of the day. New test in
+  test/close-read.test.mjs replays the handoff (fails on `aaccd78`: the export does not exist). README test count 83. Commit b37710b. Data repair
+  on the `data` branch while no loop was pushing: the two 12-10 reads carry `rebuilt: "built at 15:59:21 ET by the successor run…"`, the 15:50's
+  outcome is `hit: null` with `notJudged`, the record is recomputed with the repo's `closeReadRecord()` → **6/12** (C 2/8, B 2/2, D 2/2), the 15:58
+  final kept (same side and grade as the real one, judged a miss either way). The run's `note` field was clobbered by the first repair pass and
+  restored from the source on the third — hence three cancel/dispatch cycles (runs 48697983395, 48719133072, 48719339117 cancelled; 48719643112
+  is the loop now, on b37710b, cycle 0 fast 77/77).
+- State: 83 tests green, smoke clean; app.html unchanged (v76 stays, no artifact republish). No backlog item taken — the handoff fix was the
+  night's work; the companion gap (the market factor is lost at a handoff) is written up in the Backlog as a proposal.
+- Not verified: github.io (unreachable from here); the fix on a live handoff inside the 15:50–16:00 window (unit test + the seeded data only —
+  the next such coincidence depends on when the 5.5-hour chain lands); the CDN read of the data branch lagged the branch by a minute or two
+  tonight even with the cache-buster, which the earlier cancel cycles were partly chasing; `HIST_SYMBOLS` on a real run (still unset);
+  Thursday's provisional 703.72 close settles `official` on Friday's premarket quote.
 
 ### 2026-12-10 — scheduled run 28
 - Checked: 82 tests and smoke green before changes (no commits or issues from Edwin since run 27). Feed loop in progress on `9b3b98f` (run
