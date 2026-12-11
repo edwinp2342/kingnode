@@ -14,7 +14,7 @@ import { fetchChain, fetchBars } from "../api/_lib/data.js";
 import { computeLevels } from "../api/_lib/levels.js";
 import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON } from "./market.mjs";
 import { refreshMacro } from "./macro.mjs";
-import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, isCallRead } from "./close-read.mjs";
+import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, closeReadDone, isCallRead } from "./close-read.mjs";
 import { detectAnomalies } from "./anomalies.mjs";
 import { refreshHistory } from "./history.mjs";
 import fs from "node:fs";
@@ -306,7 +306,8 @@ async function closingRead(ph, t) {
   const build = (label, kind) => { const bars1m = {}; for (const sym of LIVE_SYMS) { const j = readJSON(`data/${sym}-1m.json`, null); if (j?.bars?.length) bars1m[sym] = j.bars; } const q = readJSON("data/quotes.json", null); const quotes = Object.fromEntries((q?.quotes || []).map(x => [x.symbol, x])); const scan = readJSON("data/scan.json", null);
     return computeCloseRead({ now: Date.now(), et: t, bars1m, quotes, breadth: readJSON("data/breadth.json", null), sweeps: CR.sweeps, scan: scan?.rows || null, label, kind }); };
   const record = read => { const hist = readJSON("data/close-reads.json", { reads: [] }); hist.reads = (hist.reads || []).filter(r => !(r.date === read.date && r.label === read.label)); hist.reads.push(read); hist.reads = hist.reads.slice(-80); hist.record = closeReadRecord(hist.reads.filter(isCallRead)); hist.at = Date.now(); writeJSON("data/close-reads.json", hist); writeJSON("data/close-read.json", { ...read, record: hist.record }); status.closeRead = { at: read.at, label: read.label, side: read.side, grade: read.grade, score: read.score }; console.log(`closing read ${read.label}: ${read.side} ${read.grade} (${read.score}) — ${read.text.slice(0, 120)}`); };
-  const due = closeReadDue(ph, t.min, { closeMin: sessionCloseMin(key), done: CR.done[key], resolved: CR.resolved[key] }); if (!due) return; // 15:50 / 15:58 / 16:03, or 12:50 / 12:58 / 13:03 on a half day
+  const done = CR.done[key] ?? closeReadDone(readJSON("data/close-reads.json", null)?.reads, key); // a successor run starts from the reads its predecessor already pushed (12-10: a 15:58 handoff rebuilt both reads at 15:59)
+  const due = closeReadDue(ph, t.min, { closeMin: sessionCloseMin(key), done, resolved: CR.resolved[key] }); if (!due) return; // 15:50 / 15:58 / 16:03, or 12:50 / 12:58 / 13:03 on a half day
   if (due.step === "call" || due.step === "final") { if (due.call) record(build(due.call.label, due.call.kind)); CR.done[key] = due.label; record(build(due.label, due.kind)); }
   else if (due.step === "resolve") {
     const hist = readJSON("data/close-reads.json", null); if (!hist?.reads?.some(r => r.date === key && !r.outcome)) { CR.resolved[key] = true; return; }

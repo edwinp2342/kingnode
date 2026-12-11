@@ -1,7 +1,7 @@
 // The closing read and the anomaly pass, on synthetic days built to lean one way.   `node --test test/close-read.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, gradeOf, sideOf, closeReadDue, isCallRead } from "../scripts/close-read.mjs";
+import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, gradeOf, sideOf, closeReadDue, closeReadDone, isCallRead } from "../scripts/close-read.mjs";
 import { prevTradingDay, sessionCloseMin, marketPhase } from "../scripts/market-clock.mjs";
 import { detectAnomalies, baselines, sessionFraction, directionalPremium } from "../scripts/anomalies.mjs";
 
@@ -192,6 +192,24 @@ test("app: closeReadRecords keeps a record per read time — the 3:58 read earns
   const half = ctx.recs([...reads, { ...hit("11-27", "12:50", "SELL", "B", true), kind: "call" }, { ...hit("11-27", "12:58", "SELL", "A", true), kind: "final" }]);
   assert.deepEqual(Object.keys(half).sort(), ["call", "final"]); assert.deepEqual(JSON.parse(JSON.stringify(half.call.all)), { n: 5, hits: 2 }); assert.deepEqual(JSON.parse(JSON.stringify(half.final.byGrade.A)), { n: 3, hits: 1 });
   assert.equal(ctx.txt(undefined), "no judged calls yet"); assert.deepEqual({ ...ctx.recs(null) }, {}); assert.deepEqual({ ...ctx.recs([{ label: "15:58" }]) }, {}, "reads without a grade or outcome are skipped");
+});
+
+test("a successor run starts from the reads on file: the 15:58 handoff of 2026-12-10 must not rebuild its predecessor's 15:50 call", () => {
+  const call = { v: 2, date: "2026-12-10", label: "15:50", kind: "call", side: "BALANCED", grade: "D", score: -4, spy: { px: 703.1 } };
+  const fin = { v: 2, date: "2026-12-10", label: "15:58", kind: "final", side: "SELL", grade: "B", score: -41, spy: { px: 703.2 } };
+  const old = { v: 2, date: "2026-12-09", label: "15:58", kind: "final", side: "BUY", grade: "A", score: 100, spy: { px: 723.32 }, outcome: { hit: true } };
+  assert.equal(closeReadDone(null, "2026-12-10"), null); assert.equal(closeReadDone([], "2026-12-10"), null);
+  assert.equal(closeReadDone([old], "2026-12-10"), null, "yesterday's reads say nothing about today");
+  assert.equal(closeReadDone([old, call], "2026-12-10"), "15:50", "the call on file");
+  assert.equal(closeReadDone([old, call, fin], "2026-12-10"), "15:58", "the final on file");
+  assert.equal(closeReadDone([fin, call], "2026-12-10"), "15:58", "the final wins whatever the order");
+  assert.equal(closeReadDone([{ v: 1, date: "2026-11-20", label: "15:50", spy: { px: 1 } }, { v: 1, date: "2026-11-20", label: "15:58", spy: { px: 1 } }], "2026-11-20"), "15:58", "reads from before `kind` existed go by their label");
+  assert.equal(closeReadDone([{ date: "2026-11-27", label: "12:50", kind: "call" }], "2026-11-27"), "12:50", "a half day's call");
+  // the handoff itself: the successor booted at 15:59 with nothing in memory
+  const seeded = closeReadDone([old, call], "2026-12-10");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: seeded }), { step: "final", label: "15:58", kind: "final", call: null }, "only the final is owed — before the fix `done` was null and the call was rebuilt from 15:59's tape");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: closeReadDone([old, call, fin], "2026-12-10") }), null, "both reads pushed before the handoff: nothing to do");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: closeReadDone([old], "2026-12-10") }), { step: "final", label: "15:58", kind: "final", call: { label: "15:50", kind: "call" } }, "a day with no reads on file still builds the missed call");
 });
 
 test("half day: the closing read keys on the session's close — 12:50 / 12:58 / 13:03 on 2026-11-27, 15:50 / 15:58 / 16:03 otherwise", () => {

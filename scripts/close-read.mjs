@@ -131,6 +131,15 @@ export function closeReadDue(ph, min, { closeMin = 16 * 60, done = null, resolve
   if (ph !== "regular" && min >= closeMin + 3 && min < 20 * 60 && !resolved) return { step: "resolve" };
   return null;
 }
+// The label `done` should start from for `date`, taken from the reads already on file. A run has no memory of what the run before it took,
+// and on 2026-12-10 a handoff fell at 15:58: the successor, starting at 15:59 with `done` empty, rebuilt both the call and the final from
+// 15:59's tape and replaced the real 15:50 call (BALANCED D −4) with a SELL B −56 that the record then judged. A final on file wins over a
+// call; a read without `kind` is a call when its label is 15:50.
+export function closeReadDone(reads, date) {
+  let done = null;
+  for (const r of reads || []) { if (!r || r.date !== date || !r.label) continue; if (!isCallRead(r)) return r.label; done = r.label; }
+  return done;
+}
 // the read the record is judged on — the call; reads written before `kind` existed are told apart by their 15:50 label
 export const isCallRead = r => r?.kind ? r.kind === "call" : r?.label === "15:50";
 
