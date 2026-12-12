@@ -56,6 +56,36 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-12 — scheduled run 30
+- Checked: 83 tests and smoke green before changes (no commits or issues from Edwin since run 29). Feed loop in progress on `138aaa4` (run
+  48922914324, the 5.5-hour handoff dispatched 22:04 ET Friday, cycle 12, closed phase — Friday night, so the ten-minute cadence; index.json
+  2.6 min old at 00:10 ET; fast 77/77 with 0 fails, sweep 5048/5048, 0 429s, symbols 11462/5051 optionable with 224 new, macro hourly ok, push
+  3.9 s). The hourly watchdog cron fired Friday 15:59 ET (success) — no false restart. Friday was a session: close-read.json is the 15:58 final
+  (v2, BALANCED D +5, +$531M net on $28.90B core, −$4.03B on $108.82B market over 6 sweeps, SPY 705.74 → 705.36 at 16:03, −0.054% — balanced
+  and not flat, no verdict by design; the 15:50 call was BALANCED D +7 from 706.57, −0.171%, also no verdict; gamma stale as expected). The
+  market factor was present this time (no handoff near the close). breadth `day: 2026-12-11` (1386 up / 1318 down, 69 points). anomalies.json
+  2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 2.26 days. macro (**EFFR 4.14% on 12-10 — up from 3.89%, so the feed infers a
+  4.00–4.25% target range after Wednesday's FOMC**; yields 4/4 with 10y 4.883 vs prev 4.929, 30y 5.267; BLS November — payrolls −6K,
+  unemployment 4.0%, CPI y/y 3.73, core 2.93; next rows PPI 12-15, quad witching 12-18, GDP/PCE 12-23) ok. scan 337 rows (77 core + 150 tier B),
+  `at` 11-19 (frozen); chainAt 534.8 h old; tonight's `fail` lists every core chain `c:*:http 403` plus the tier-B dozen because the closed
+  phase's sixth cycle re-tried all 77 (the overnight entries only showed the tier-B names) — the Cboe outage's twenty-third calendar day, no
+  decision on the Backlog proposal yet.
+- Found 1 (feed): **Friday's premarket settle re-judged the 12-10 read run 29 had repaired.** `settleCloseReads()` judges every unsettled read
+  of the previous session from the next session's `chartPreviousClose`, with no notion of a read that was never really taken: the rebuilt 15:50
+  call (SELL B −56 built at 15:59:21 by the successor) went from `hit: null` / `notJudged` back to `hit: false, official: true` at 03:30 ET
+  Friday, and the record back to **6/13** (B 2/3). Thursday's pair otherwise settled fine (703.72, verdicts unchanged).
+- Fixed: `resolveCloseRead()` gives a read marked `rebuilt`, or whose outcome already carries `notJudged`, the move and a `notJudged` note but
+  no verdict (`hit: null`), so the settle pass and the 16:03 pass both carry a repair forward and `closeReadRecord()` skips it. New test in
+  test/close-read.test.mjs replays the settle on the repaired day (fails on `138aaa4`). README test count 84. Commit a518e52. Data repair on the
+  `data` branch while no loop was pushing (run 48922914324 cancelled): the 12-10 15:50 call is `hit: null` with `notJudged` again, record
+  recomputed with the repo's `closeReadRecord()` → **6/12** (C 2/8, B 2/2, D 2/2); the 15:58 final left as run 29 left it. Redispatched:
+  run 48935059780 is the loop now, on a518e52, cycle 0 fast 77/77, and its first push carried the repair intact.
+- State: 84 tests green, smoke clean; app.html unchanged (v76 stays, no artifact republish). No backlog item taken — the settle fix was the
+  night's work.
+- Not verified: github.io (unreachable from here); the fix on a live settle (unit test + the seeded data only — Monday's premarket quote settles
+  Friday's pair, which carry no `rebuilt` and should judge as before); the new run's boot log (not served while the run is in progress);
+  `HIST_SYMBOLS` on a real run (still unset); Friday's provisional 705.36 close settles `official` on Monday's premarket quote.
+
 ### 2026-12-11 — scheduled run 29
 - Checked: 82 tests and smoke green before changes (no commits or issues from Edwin since run 28). Feed loop in progress on `aaccd78` (run
   48697983395, the 5.5-hour handoff dispatched 21:25 ET Thursday, cycle 131, overnight phase, index.json 0.8 min old at 00:09 ET; fast 77/77 with
