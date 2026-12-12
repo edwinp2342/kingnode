@@ -261,3 +261,27 @@ test("half day: the app's session helpers close at 1:00 PM too — the header ba
   assert.equal(o.extState({ t: et(13, 30) }), "POST", "1:30 PM on the half day is after hours"); assert.equal(o.extState({ t: et(13, 30, 30) }), false, "1:30 PM on a normal day is not"); assert.equal(o.extState({ t: et(8, 0) }), "PRE"); assert.equal(o.extState({ state: "POST" }), "POST", "the feed's state wins");
   assert.equal(o.sessionFraction(et(14, 0)), 1, "the half day is whole by 2 PM"); assert.ok(Math.abs(o.sessionFraction(et(14, 0, 30)) - 270 / 390) < 0.01); assert.ok(Math.abs(o.sessionFraction(et(12, 0)) - 150 / 390) < 0.01, "noon: the per-minute pace");
 });
+
+test("a rebuilt read is never judged: the 16:03 pass and the premarket settle give it the move and `notJudged`, hit stays null and the record skips it (12-11: the settle re-judged 12-10's repaired call and the record went back to 6/13)", () => {
+  const why = "built at 15:59:21 ET by the successor run after a 15:58 handoff";
+  const rebuilt = { date: "2026-12-10", label: "15:50", kind: "call", side: "SELL", grade: "B", score: -56, spy: { px: 703.26, prev: 724.75 }, rebuilt: why };
+  const o = resolveCloseRead(rebuilt, 703.72);
+  assert.equal(o.hit, null, "a SELL into an up close would be a miss — but the read was not taken at 15:50"); assert.equal(o.dir, "up"); assert.equal(o.movePct, 0.065);
+  assert.match(o.notJudged, /not a real 15:50 call — built at 15:59:21/);
+  const real = resolveCloseRead({ ...rebuilt, rebuilt: null }, 703.72); assert.equal(real.hit, false, "the same read taken for real is a miss"); assert.equal(real.notJudged, undefined);
+  // the data repair of run 29 (hit: null, notJudged on the outcome) survives the next morning's settle, as does a repair with no `rebuilt` on the read
+  const hist = { reads: [
+    { ...rebuilt, outcome: { close: 703.72, movePct: 0.065, dir: "up", hit: null, resolvedAt: 1, notJudged: "repaired by hand" } },
+    { ...rebuilt, label: "15:58", kind: "final", rebuilt: null, outcome: { close: 703.72, movePct: 0.065, dir: "up", hit: null, resolvedAt: 1, notJudged: "repaired by hand" } },
+    { date: "2026-12-10", label: "15:50", kind: "call", side: "BUY", grade: "C", score: 30, spy: { px: 700, prev: 724.75 }, outcome: { close: 703.72, movePct: 0.531, dir: "up", hit: true, resolvedAt: 1 } },
+    { date: "2026-12-09", label: "15:50", kind: "call", side: "BUY", grade: "B", score: 59, spy: { px: 721.12, prev: 724.37 }, outcome: { close: 724.69, movePct: 0.495, dir: "up", hit: true, resolvedAt: 1, official: true } } ] };
+  assert.equal(settleCloseReads(hist, 703.72, "2026-12-10", 100), 3);
+  const [call, fin, realCall] = hist.reads;
+  assert.equal(call.outcome.official, true); assert.equal(call.outcome.hit, null, "settled, still not judged"); assert.equal(call.outcome.notJudged, "repaired by hand", "the repair's note is kept"); assert.equal(call.outcome.settledAt, 100);
+  assert.equal(fin.outcome.hit, null, "an outcome marked notJudged stays that way even without `rebuilt` on the read"); assert.equal(fin.outcome.notJudged, "repaired by hand");
+  assert.equal(realCall.outcome.hit, true); assert.equal(realCall.outcome.official, true);
+  assert.deepEqual(hist.record, { byGrade: { C: { n: 1, hits: 1 }, B: { n: 1, hits: 1 } }, all: { n: 2, hits: 2 } }, "the rebuilt call is not in the record");
+  // a rebuilt read the 16:03 pass never resolved is settled the same way: the move, no verdict
+  const fresh = { reads: [{ ...rebuilt, outcome: null }] };
+  assert.equal(settleCloseReads(fresh, 703.72, "2026-12-10", 101), 1); assert.equal(fresh.reads[0].outcome.hit, null); assert.match(fresh.reads[0].outcome.notJudged, /not a real 15:50 call/); assert.deepEqual(fresh.record, { byGrade: {}, all: { n: 0, hits: 0 } });
+});

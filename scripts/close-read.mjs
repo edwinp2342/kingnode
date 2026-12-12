@@ -143,12 +143,15 @@ export function closeReadDone(reads, date) {
 // the read the record is judged on — the call; reads written before `kind` existed are told apart by their 15:50 label
 export const isCallRead = r => r?.kind ? r.kind === "call" : r?.label === "15:50";
 
-// after the bell: did SPY go the graded way from the 3:50 print to the official close?
+// after the bell: did SPY go the graded way from the 3:50 print to the official close? A read that was not really taken at its label
+// (`rebuilt` — a successor run built it from a later tape, 2026-12-10) or whose outcome already says `notJudged` gets the move but no
+// verdict, so the record never counts it; the settle pass used to re-judge such a read and undo the repair (12-11, back to 6/13).
 export function resolveCloseRead(read, closePx) {
   if (!read || !(closePx > 0) || !(read.spy?.px > 0)) return null;
   const movePct = (closePx / read.spy.px - 1) * 100; const dir = movePct > 0.03 ? "up" : movePct < -0.03 ? "down" : "flat";
-  const hit = read.side === "BALANCED" ? (dir === "flat" ? true : null) : read.side === "BUY" ? dir === "up" : dir === "down";
-  return { close: round(closePx), movePct: round(movePct, 3), dir, hit, resolvedAt: Date.now() };
+  const notJudged = read.outcome?.notJudged || (read.rebuilt ? `not a real ${isCallRead(read) ? "15:50 call" : "final"} — ${read.rebuilt}` : null);
+  const hit = notJudged ? null : read.side === "BALANCED" ? (dir === "flat" ? true : null) : read.side === "BUY" ? dir === "up" : dir === "down";
+  return { close: round(closePx), movePct: round(movePct, 3), dir, hit, resolvedAt: Date.now(), ...(notJudged ? { notJudged } : {}) };
 }
 // The official close arrives late: at 16:03 Yahoo's price can still be the last continuous trade while the closing auction's print lands
 // minutes later (2026-11-20, an expiration Friday: the reads were judged against 687.52, the settled close was 689.81, +0.33%). The next
