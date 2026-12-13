@@ -50,6 +50,37 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-13 — scheduled run 31
+- Checked: 84 tests and smoke green before changes (no commits or issues from Edwin since run 30). Feed loop in progress on `2ebf98a` (run
+  49059162879, the 5.5-hour handoff dispatched 21:59 ET Saturday, cycle 12, closed phase, index.json 7.0 min old at 00:10 ET on the ten-minute
+  weekend cadence; fast 77/77 with 0 fails, sweep 5051/5051, 0 429s, symbols 11462/5051 optionable with 223 new, macro hourly ok, push 3.6 s).
+  The hourly watchdog cron fired Saturday 21:59 ET (success) — no false restart. Saturday, no session: close-read.json is still Friday's 15:58
+  final (BALANCED D +5, SPY 705.36 at 16:03, no verdict by design), close-reads.json record 6/12 with 12-10's repaired call still `hit: null` /
+  `notJudged` and its rebuilt final a miss — run 30's repair held. breadth `day: 2026-12-11` (1386 up / 1319 down). anomalies.json 2026-11-19
+  (frozen, 9 A / 31 B). hist 77/77, oldest 3.26 days (Wednesday's weekly refresh). macro (EFFR 4.14% on 12-10, fed funds 4.00–4.25% inferred;
+  yields 4/4 with 10y 4.883 vs prev 4.929, 30y 5.267; BLS November — payrolls −6K, unemployment 4.0%, CPI y/y 3.73, core 2.93; next rows PPI
+  12-15, quad witching 12-18, GDP/PCE 12-23) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 558.8 h old; `fail` lists
+  every core chain `c:*:http 403` plus the tier-B dozen — the Cboe outage's twenty-fourth calendar day, no decision on the Backlog proposal yet.
+- Found: nothing broken. Backlog item taken (feed): **the market factor survives a handoff.** `CR.sweeps` (the 5-minute sweep deltas the
+  closing read's market factor sums) lived only in the run's memory, so a successor booting inside the 15:50–16:00 window graded the close
+  with `market: null` (12-10, both rebuilt reads).
+- Changed: each regular-phase sweep now writes the last 16 deltas to `data/close-sweeps.json` (added to `SEED_FILES` for a non-pushing
+  server; the Actions runner clones the whole branch anyway); `seedSweeps()` in scripts/close-read.mjs seeds `CR.sweeps` at boot while the
+  newest row is under 35 minutes old (garbage, stale and future rows dropped, capped at 16); a successor booting in regular hours also seeds
+  `CR.prevQ` from a market.json under 12 minutes old, so its very first sweep yields a delta instead of only a base. And the handoff itself
+  stays out of the window: `handoffMoment()` in scripts/market-clock.mjs moves a dispatch that would land in 15:45–16:05 ET (12:45–13:05 on a
+  half day; non-trading days untouched) to 15:44, never earlier than a minute from now. New test in test/close-read.test.mjs (seeding,
+  staleness, the cap, a graded read with and without the seed, the moved and unmoved handoff moments; fails on `2ebf98a` — the exports do not
+  exist). README test count 85. Commit fa8eccf. An offline `--once` cycle against test/fake-net.mjs with a seeded close-sweeps.json logged
+  "closing read: 2 sweep delta(s) seeded from the predecessor run" and ran clean. Run 49059162879 cancelled, 49070637910 is the loop now, on
+  fa8eccf (330 minutes).
+- State: 85 tests green, smoke clean; app.html unchanged (v76 stays, no artifact republish). The Backlog proposal is removed as done.
+- Not verified: github.io (unreachable from here); close-sweeps.json on a real regular-phase sweep (Monday's first sweep after 09:35 writes it —
+  check it exists on the data branch and carries `sweeps` with billions in `up`/`dn`); the seeded market factor on a live handoff near the close
+  (the next such coincidence depends on when the 5.5-hour chain lands, and the moved handoff should now make it rare); the new run's boot log
+  (not served while in progress); `HIST_SYMBOLS` on a real run (still unset); Friday's provisional 705.36 close settles `official` on Monday's
+  premarket quote.
+
 ### 2026-12-12 — scheduled run 30
 - Checked: 83 tests and smoke green before changes (no commits or issues from Edwin since run 29). Feed loop in progress on `138aaa4` (run
   48922914324, the 5.5-hour handoff dispatched 22:04 ET Friday, cycle 12, closed phase — Friday night, so the ten-minute cadence; index.json
