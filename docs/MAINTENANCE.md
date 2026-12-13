@@ -32,12 +32,6 @@ most one small improvement from the backlog when everything is clean. Each run a
   Variables; comma-separated) adds names without a code change; the tier-B list is re-picked from the sweep every 15 minutes, so a static
   list of the names Edwin researches most is the sane first step. Making the feed follow the tier-B list on its own is a feed change for a
   night when Edwin says so.
-- Proposal: **the market factor is lost at a handoff.** `CR.sweeps` (the 5-minute sweep deltas the closing read's whole-market factor
-  sums over the last 30 minutes) lives only in the run's memory, so a successor that boots inside the 15:50–16:00 window grades the close with
-  `market: null` (12-10, both rebuilt reads). Fix: write the last 16 sweep deltas to `data/close-sweeps.json` on each regular-phase sweep, add
-  it to `SEED_FILES`, and seed `CR.sweeps` from it at boot when its newest row is under 35 minutes old. Feed change, one night; a run with a
-  handoff near the close would then grade the same way as an unbroken one. Separately, the handoff itself could avoid 15:45–16:05 (dispatch
-  early when `end − HANDOFF_MIN` falls in that window) — a smaller change, same night.
 - Suspicious flow: per-sector roll-up (which sectors are drawing the money today).
 - Macro tab: FRED series as Lab features once a FRED key is configured.
 - Docs: keep README's feature list and test counts current.

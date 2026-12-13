@@ -53,6 +53,15 @@ export function sweepDelta(prevQ, q, at) {
   return { at, up, dn, net: up - dn, total: up + dn, vol, n };
 }
 
+// the sweep deltas live in the run's memory, so a successor that boots inside the 15:50–16:00 window would grade the close with no market
+// factor (12-10, both rebuilt reads): each regular-phase sweep writes the last 16 to close-sweeps.json, and a run seeds from it at boot while
+// the newest row is fresh — 35 minutes covers the read's 30-minute window plus a sweep
+export function seedSweeps(doc, now = Date.now(), maxAgeMin = 35) {
+  const rows = (Array.isArray(doc?.sweeps) ? doc.sweeps : []).filter(s => s && s.at > 0 && s.total >= 0 && Number.isFinite(s.up) && Number.isFinite(s.dn));
+  const newest = rows.reduce((m, s) => Math.max(m, s.at), 0);
+  return newest && now - newest <= maxAgeMin * 60e3 && now >= newest ? rows.slice(-16) : [];
+}
+
 export function gradeOf(score) { const a = Math.abs(score); return a >= 60 ? "A" : a >= 40 ? "B" : a >= 20 ? "C" : "D"; }
 export function sideOf(score) { return score > 15 ? "BUY" : score < -15 ? "SELL" : "BALANCED"; }
 

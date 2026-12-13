@@ -40,3 +40,11 @@ export function marketPhase(now = new Date()) {
   if (t.min < 20 * 60) return "post";
   return t.dow === 5 ? "closed" : "overnight";
 }
+// a feed run's handoff must not land inside the closing read's window — a successor that boots between 15:45 and 16:05 has no bars or sweeps
+// of its own for the 15:50 and 15:58 reads (12-10). Given the moment a run would dispatch its successor, return it, or a moment just before
+// the window opens when it falls inside (12:45–13:05 on a half day); non-trading days are left alone
+export function handoffMoment(at) {
+  const t = etNow(new Date(at)); if (!isTradingDay(t.date, t.dow)) return at;
+  const close = sessionCloseMin(t.date), from = close - 15, to = close + 5;
+  return t.min >= from && t.min < to ? at - (t.min - from + 1) * 60e3 : at;
+}

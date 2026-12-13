@@ -14,7 +14,7 @@ import { fetchChain, fetchBars } from "../api/_lib/data.js";
 import { computeLevels } from "../api/_lib/levels.js";
 import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON } from "./market.mjs";
 import { refreshMacro } from "./macro.mjs";
-import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, closeReadDone, isCallRead } from "./close-read.mjs";
+import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "./close-read.mjs";
 import { detectAnomalies } from "./anomalies.mjs";
 import { refreshHistory } from "./history.mjs";
 import fs from "node:fs";
@@ -35,7 +35,7 @@ const HANDOFF_MIN = Number(process.env.HANDOFF_MINUTES || 4);   // dispatch the 
 const end = Date.now() + LOOP_MIN * 60e3; const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Start from what the last run left on the data branch (daily bars, chains for names not refreshed yet, the scan), without its
 // history: the branch is force-pushed as a single commit every cycle, so the repo never accumulates a minute-by-minute history.
-const SEED_FILES = ["closes.json", "levels-history.json", "symbols.json", "market.json", "breadth.json", "universe.json", "quotes.json", "scan.json", "macro.json", "index.json", "shortvol.json", "insiders.json", "close-read.json", "close-reads.json", "anomalies.json", "anomalies-log.json"];
+const SEED_FILES = ["closes.json", "levels-history.json", "symbols.json", "market.json", "breadth.json", "universe.json", "quotes.json", "scan.json", "macro.json", "index.json", "shortvol.json", "insiders.json", "close-read.json", "close-reads.json", "close-sweeps.json", "anomalies.json", "anomalies-log.json"];
 // a server that is not pushing (Railway, a VPS) starts from the public data branch's current files, so history (closes, levels) survives a redeploy
 async function seedFromPublic() {
   if (fs.existsSync("data/closes.json")) return; const base = process.env.SEED_FROM || "https://raw.githubusercontent.com/edwinp2342/kingnode/data/"; let n = 0;
@@ -52,7 +52,7 @@ function seed() {
 }
 seed(); if (!PUSH) await seedFromPublic();
 
-import { marketPhase, etNow, sessionDate, isTradingDay, prevTradingDay, sessionCloseMin } from "./market-clock.mjs";
+import { marketPhase, etNow, sessionDate, isTradingDay, prevTradingDay, sessionCloseMin, handoffMoment } from "./market-clock.mjs";
 // what this cycle does, by phase: cadence in seconds, chains every Nth cycle, whether to pull bars at all
 const PLAN = {
   regular:   { every: EVERY, chainsEvery: 3, bars: true, fast: Number(process.env.FAST_SEC || 20), sweep: 5 * 60, tierB: 15 * 60 },
@@ -272,7 +272,7 @@ async function marketLoop() {
       if (!symbols || Date.now() - symbolsAt > 3600e3) { symbols = await updateSymbols(symbolsPath); symbolsAt = Date.now(); status.symbols = { at: symbolsAt, n: symbols.n, optionable: symbols.nOptionable, new: symbols.new.length }; console.log(`symbols: ${symbols.n} listed · ${symbols.nOptionable} optionable · ${symbols.new.length} new listings`); if (PUSH) push(); }
       const list = symbols?.optionable || [];
       if (list.length && Date.now() - sweepAt > PLAN[ph].sweep * 1000) { const m = await sweepMarket(list, { concurrency: ph === "regular" ? 12 : 8, closes: readJSON("data/closes.json", null) }); sweepAt = Date.now();
-        if (ph === "regular" && m?.q) { if (CR.prevQ) { CR.sweeps.push(sweepDelta(CR.prevQ, m.q, sweepAt)); if (CR.sweeps.length > 16) CR.sweeps.shift(); } CR.prevQ = m.q; } /* market-wide dollar flow between sweeps, for the closing read */
+        if (ph === "regular" && m?.q) { if (CR.prevQ) { CR.sweeps.push(sweepDelta(CR.prevQ, m.q, sweepAt)); if (CR.sweeps.length > 16) CR.sweeps.shift(); writeJSON("data/close-sweeps.json", { at: sweepAt, note: "market-wide dollar flow between the last sweeps, for the closing read; a successor run seeds from it", sweeps: CR.sweeps }); } CR.prevQ = m.q; } /* market-wide dollar flow between sweeps, for the closing read */
         status.sweep = { at: sweepAt, ms: m.ms, n: m.n, ok: m.ok, fail: m.fail, r429: m.r429 }; console.log(`market sweep: ${m.ok}/${m.n} in ${(m.ms / 1000).toFixed(0)}s${m.r429 ? ` · ${m.r429}×429` : ""}`); if (m.r429 > 20) sweepAt = Date.now() + PLAN[ph].sweep * 1000;
         try { const b = computeBreadth(m, readJSON("data/closes.json", null), symbols); if (b) { status.breadth = { at: b.at, adv: b.adv, dec: b.dec, above50: b.above50 }; console.log(`breadth: ${b.adv} up / ${b.dec} down · ${b.above50}% above the 50-EMA`); } } catch (e) { console.error("breadth", e.message); }
         writeIndex({}); if (PUSH) push(); }
@@ -299,7 +299,10 @@ function settleAgainstOfficialClose() {
   if (same) writeJSON("data/close-read.json", { ...same, record: hist.record }); else if (cur) writeJSON("data/close-read.json", { ...cur, record: hist.record });
   console.log(`closing read settled: ${prevSession} × ${n} against the official close ${spy.prev} · record ${hist.record.all.hits}/${hist.record.all.n}`);
 }
-const CR = { prevQ: null, sweeps: [], done: {}, resolved: {}, settled: {} };
+const CR = { prevQ: null, sweeps: seedSweeps(readJSON("data/close-sweeps.json", null)), done: {}, resolved: {}, settled: {} };
+// a successor that boots in regular hours picks up where the predecessor's sweeps left off: its deltas, and the last sweep as the base of the next one
+{ const m = readJSON("data/market.json", null); if (marketPhase() === "regular" && m?.q && m.at > 0 && Date.now() - m.at < 12 * 60e3) CR.prevQ = m.q;
+  if (CR.sweeps.length || CR.prevQ) console.log(`closing read: ${CR.sweeps.length} sweep delta(s)${CR.prevQ ? " and the last sweep" : ""} seeded from the predecessor run`); }
 async function closingRead(ph, t) {
   const key = t.date;
   settleAgainstOfficialClose();
@@ -352,7 +355,8 @@ async function dispatchSuccessor() {
 let n = 0;
 if (process.argv.includes("--once") || !LOOP_MIN) { await cycle(0, marketPhase()); }
 else {
-  const handoffAt = end - HANDOFF_MIN * 60e3;
+  const handoff0 = end - HANDOFF_MIN * 60e3, handoffAt = Math.max(handoffMoment(handoff0), Math.min(handoff0, Date.now() + 60e3));   // never inside 15:45–16:05 ET: the closing read needs a run with its own tape (and never earlier than a minute from now)
+  if (handoffAt !== handoff0) console.log(`handoff moved to ${new Date(handoffAt).toISOString()} — the loop's own end falls in the closing read's window`);
   const mainLoop = async () => { while (Date.now() < end) {
     if (Date.now() >= handoffAt) await dispatchSuccessor();   // the successor's start cancels this run (concurrency group) — no gap, no overlap
     const ph = marketPhase();

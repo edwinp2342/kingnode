@@ -1,8 +1,8 @@
 // The closing read and the anomaly pass, on synthetic days built to lean one way.   `node --test test/close-read.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, gradeOf, sideOf, closeReadDue, closeReadDone, isCallRead } from "../scripts/close-read.mjs";
-import { prevTradingDay, sessionCloseMin, marketPhase } from "../scripts/market-clock.mjs";
+import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, gradeOf, sideOf, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "../scripts/close-read.mjs";
+import { prevTradingDay, sessionCloseMin, marketPhase, handoffMoment } from "../scripts/market-clock.mjs";
 import { detectAnomalies, baselines, sessionFraction, directionalPremium } from "../scripts/anomalies.mjs";
 
 const T0 = Date.parse("2026-11-11T14:30:00Z"); // 09:30 ET
@@ -284,4 +284,27 @@ test("a rebuilt read is never judged: the 16:03 pass and the premarket settle gi
   // a rebuilt read the 16:03 pass never resolved is settled the same way: the move, no verdict
   const fresh = { reads: [{ ...rebuilt, outcome: null }] };
   assert.equal(settleCloseReads(fresh, 703.72, "2026-12-10", 101), 1); assert.equal(fresh.reads[0].outcome.hit, null); assert.match(fresh.reads[0].outcome.notJudged, /not a real 15:50 call/); assert.deepEqual(fresh.record, { byGrade: {}, all: { n: 0, hits: 0 } });
+});
+
+test("the market factor survives a handoff: a successor seeds the predecessor's sweep deltas while they are fresh, and the handoff itself stays out of 15:45–16:05 (12-10: both rebuilt reads graded with market: null)", () => {
+  const now = Date.UTC(2026, 11, 10, 20, 59, 21); // 15:59:21 ET, the successor's boot on 12-10
+  const row = (minAgo, up, dn) => ({ at: now - minAgo * 60e3, up, dn, net: up - dn, total: up + dn, vol: 1e6, n: 4800 });
+  const fresh = { at: now - 4 * 60e3, sweeps: [row(34, 1e9, 2e9), row(29, 1e9, 2e9), row(24, 1e9, 2e9), row(19, 1e9, 2e9), row(14, 1e9, 2e9), row(9, 1e9, 2e9), row(4, 1e9, 2e9)] };
+  assert.equal(seedSweeps(fresh, now).length, 7, "the predecessor's last half hour comes back whole");
+  assert.deepEqual(seedSweeps(fresh, now)[6], fresh.sweeps[6]);
+  assert.deepEqual(seedSweeps({ at: now - 40 * 60e3, sweeps: [row(44, 1e9, 2e9), row(39, 1e9, 2e9)] }, now), [], "deltas from before the window are not seeded — a stale file must not grade today's close");
+  assert.deepEqual(seedSweeps({ sweeps: [row(-30, 1e9, 2e9)] }, now), [], "a row from the future (a clock skew, a bad file) is not seeded");
+  assert.deepEqual(seedSweeps(null, now), []); assert.deepEqual(seedSweeps({ sweeps: "x" }, now), []); assert.deepEqual(seedSweeps({ sweeps: [null, { at: now, up: NaN, dn: 1 }, { at: now, total: -1 }] }, now), [], "garbage rows are dropped");
+  const many = { sweeps: Array.from({ length: 30 }, (_, i) => row(29 - i, 1e9, 2e9)) }; assert.equal(seedSweeps(many, now).length, 16, "the run keeps 16 in memory; the seed does too"); assert.equal(seedSweeps(many, now)[15].at, now);
+  // graded with the seeded deltas the close carries a market factor; without them (what 12-10 got) it does not
+  const et = { date: "2026-12-10", min: 15 * 60 + 59, dow: 4 };
+  const seeded = computeCloseRead({ now, et, sweeps: seedSweeps(fresh, now), label: "15:58", kind: "final" });
+  assert.ok(seeded.factors.market && seeded.factors.market.score < 0, "a sell-side half hour of market-wide flow"); assert.equal(seeded.factors.market.sweeps, 7);
+  assert.equal(computeCloseRead({ now, et, sweeps: seedSweeps({ sweeps: [row(44, 1e9, 2e9)] }, now), label: "15:58", kind: "final" }).factors.market, null);
+  // the handoff moment: 12-10's successor was dispatched at 15:58:50 ET; the moment now moves to 15:44
+  const at = (h, m, s = 0) => Date.UTC(2026, 11, 10, h + 5, m, s); const etMin = t => Math.floor((t - at(0, 0)) / 60e3);
+  assert.equal(etMin(handoffMoment(at(15, 58, 50))), 15 * 60 + 44, "15:58 → 15:44"); assert.equal(etMin(handoffMoment(at(15, 45))), 15 * 60 + 44, "15:45 is inside"); assert.equal(etMin(handoffMoment(at(16, 4))), 15 * 60 + 44, "16:04 is inside");
+  assert.equal(handoffMoment(at(15, 44, 59)), at(15, 44, 59), "15:44 is before the window"); assert.equal(handoffMoment(at(16, 5)), at(16, 5), "16:05 is after it"); assert.equal(handoffMoment(at(10, 32)), at(10, 32), "the rest of the day is untouched");
+  assert.equal(handoffMoment(Date.UTC(2026, 11, 12, 20, 58)), Date.UTC(2026, 11, 12, 20, 58), "Saturday 15:58 is nothing to move around"); assert.equal(handoffMoment(Date.UTC(2026, 11, 25, 20, 58)), Date.UTC(2026, 11, 25, 20, 58), "nor Christmas");
+  const half = Date.UTC(2026, 10, 27, 17, 58); assert.equal(Math.round((half - handoffMoment(half)) / 60e3), 14, "the half day's window is 12:45–13:05: 12:58 → 12:44"); assert.equal(handoffMoment(Date.UTC(2026, 10, 27, 20, 58)), Date.UTC(2026, 10, 27, 20, 58), "15:58 on the half day is long after the bell");
 });
