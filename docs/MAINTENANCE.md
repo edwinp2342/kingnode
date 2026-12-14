@@ -46,9 +46,35 @@ most one small improvement from the backlog when everything is clean. Each run a
   session, or a note here, settles it.
 - Suspicious flow per-sector roll-up needs a symbol → sector map the repo does not have (only the halal universe carries sectors). Proposal:
   the feed's weekly `symbols` pass could pull `sector` from Yahoo's quoteSummary (`assetProfile`) for the chain list and write `sectors.json`;
-  the card then sums premium by sector. Two nights' work (feed + app), not one.
+  the card then sums premium by sector. Two nights' work (feed + app), not one. Measured 2026-12-14: the halal universe's 110 names cover 51
+  of the 77 core names, 32 of the 150 tier-B names and 10 of the 40 items in anomalies.json (ETFs, indexes and the ADRs are the gap), so an
+  app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-14 — scheduled run 32
+- Checked: 85 tests and smoke green before changes (no commits or issues from Edwin since run 31). Feed loop in progress on `5e6ec47` (run
+  49202269315, the 5.5-hour handoff dispatched 22:00 ET Sunday, cycle 103, overnight phase, index.json 0.6 min old at 00:10 ET; fast 77/77 with
+  0 fails, sweep 5051/5051, 0 429s, symbols 11449/5051 optionable with 219 new, macro hourly ok, push 4.3 s; the cancelled runs before it are
+  the handoffs). The hourly watchdog cron fired Sunday 12:55 ET (success) — no false restart. Sunday, no session: close-read.json is still
+  Friday's 15:58 final (BALANCED D +5, SPY 705.36 at 16:03, no verdict by design), close-reads.json record 6/12 with 12-10's repaired call still
+  `notJudged`. breadth `day: 2026-12-11` (1387 up / 1319 down). anomalies.json 2026-11-19 (frozen, 9 A / 31 B, XLP 3). hist 77/77, oldest 4.26
+  days (the weekly refresh is due Wednesday). macro (EFFR 4.14% on 12-10, fed funds 4.00–4.25% inferred; yields 4/4 with 10y 4.883 vs prev
+  4.929, 30y 5.267; BLS November — payrolls −6K, unemployment 4.0%, CPI y/y 3.73, core 2.93; next rows PPI 12-15, quad witching 12-18, GDP/PCE
+  12-23) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 582.8 h old; `fail` `b:ROKU` + the tier-B dozen `cb:*:http 403` —
+  the Cboe outage's twenty-fifth calendar day, no decision on the Backlog proposal yet. close-sweeps.json is 404 on the data branch, as expected:
+  it is written by the second regular-phase sweep after a boot and none has run since fa8eccf shipped Saturday night — Monday ~09:40 ET writes it.
+  Read the order of `seed()` against the `CR` boot in scripts/snapshot.mjs: the data branch is cloned (line 53) before `seedSweeps()` reads
+  close-sweeps.json (line 302), so a successor on the Actions runner does see the predecessor's file. The loop ends 03:30 ET Monday, so Monday's
+  handoffs land around 03:26 / 08:56 / 14:26 / 19:56 ET — none near the close.
+- Found: nothing broken. No backlog item taken: the Cboe headers and the Lab history names need Edwin, the FRED features need a key, and the
+  sector roll-up was measured instead of built (see the Backlog — the halal map covers too little of the flow list for an app-only version).
+- Changed: docs only (this entry and the measurement on the sector proposal).
+- State: 85 tests green, smoke clean; app.html unchanged (v76 stays, no artifact republish); no feed code changed, the loop runs on.
+- Not verified: github.io (unreachable from here); close-sweeps.json on a real regular-phase sweep (check Monday night: it exists on the data
+  branch and carries `sweeps` with billions in `up`/`dn`); the seeded market factor on a live handoff near the close (none due Monday); the
+  running run's boot log (not served while in progress); `HIST_SYMBOLS` on a real run (still unset); Friday's provisional 705.36 close settles
+  `official` on Monday's premarket quote (check Monday night: both 12-11 reads carry `official: true`, verdicts unchanged — no `rebuilt` on them).
 
 ### 2026-12-13 — scheduled run 31
 - Checked: 84 tests and smoke green before changes (no commits or issues from Edwin since run 30). Feed loop in progress on `2ebf98a` (run
