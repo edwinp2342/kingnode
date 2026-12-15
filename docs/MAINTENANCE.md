@@ -52,6 +52,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-15 — scheduled run 33
+- Checked: 85 tests and smoke green before changes (no commits or issues from Edwin since run 32). Feed loop in progress on `65d32b5` (run
+  49432134719, the 5.5-hour handoff dispatched 19:46 ET Monday, cycle 213, overnight phase, index.json 1.5 min old at 00:10 ET; fast 77/77 with
+  0 fails, sweep 5038/5038, 0 429s, symbols 11447/5038 optionable with 224 new, macro hourly ok, push 3.3 s). The hourly watchdog cron fired
+  Monday 02:59 ET (success) — no false restart. Monday was a session and the handoffs stayed clear of the close (03:26 / 08:53 / 14:19 / 19:46 ET):
+  close-read.json is the 15:58 final (v2, **SELL A −93**, −$6.77B net on $29.16B core, −$25.25B on $97.59B market over 6 sweeps, SPY 698.80 →
+  697.37 at 16:03, −0.205%, `hit: true`; the 15:50 call was SELL C −28, also a hit; gamma stale as expected). close-reads.json 44 reads, record
+  7/13 (C 3/9, B 2/2, D 2/2 — the 12-14 pair is provisional until Tuesday's premarket settle). **Run 31's handoff work verified on a live
+  session:** close-sweeps.json exists on the data branch (16 sweeps, newest 15:56:01 ET, `up`/`dn` in the billions) and both 12-14 reads
+  carry a market factor; Friday's 12-11 pair settled `official: true` on Monday's premarket quote with verdicts unchanged (balanced, no verdict
+  by design, no `rebuilt`); 12-10's repaired call still `notJudged`. breadth `day: 2026-12-14` (869 up / 1830 down, 31.1% above the 50-day).
+  anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest 5.26 days (Wednesday's weekly refresh is due). macro (EFFR 4.14% on
+  12-11, fed funds 4.00–4.25% inferred; yields 4/4 with 10y 4.859 vs prev 4.883, 30y 5.242; BLS November unchanged; next rows PPI 12-15, quad
+  witching 12-18, GDP/PCE 12-23) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 606.8 h old; `fail` `b:ROKU` + the
+  tier-B dozen `cb:*:http 403` — the Cboe outage's twenty-sixth calendar day, no decision on the Backlog proposal yet. Robinhood's official
+  SPY close for 12-14 is 697.43 (the feed's 16:03 print was 697.37 — the settle will carry the difference as `provisional`, as designed).
+- Found 1 (app + feed): **two names in the app's built-in universe no longer trade.** Checked all 199 equity names against Robinhood's quotes:
+  ROKU (last bar 2026-11-07, `ROKU-bars.json` frozen since 11-13, the `b:ROKU` miss in every cycle for a month) and SQ (Block has traded as
+  XYZ since January 2025; the feed already aliased SQ → XYZ for Yahoo, the app still listed SQ, which Robinhood has no quote for). ORCL was in
+  the universe twice (two "Oracle" rows in search). The feed builds its bar list from the universe, so a retired name costs a failed request a
+  cycle.
+- Fixed: ROKU dropped from `UNIVERSE` and from the feed's default `BAR_SYMBOLS` (and the duplicate ISRG there); Block listed as XYZ with the
+  halal exclusion renamed to match; the duplicate ORCL row removed. New test/universe.test.mjs: no retired ticker (a short dated list), no
+  duplicates in the universe or the bar list, every halal exclusion names a universe symbol (fails on `65d32b5`). README test count 87.
+  Commit 2469ad6. Run 49432134719 cancelled, 49469461615 is the loop now on 2469ad6 (330 minutes; its boot cycle shows fast 77/77 and no
+  `b:ROKU`). app.html v77, sw.js cache `kingnode-v77`, index.html "v77"; preview artifact republished (version 48).
+- State: 87 tests green, smoke clean. Nothing taken from the Backlog (the Cboe headers and the Lab names still need Edwin, FRED needs a key,
+  the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the stale `ROKU*.json` and `SQ-*.json` files stay on the data branch (the feed never deletes;
+  harmless, typing ROKU in search still loads the frozen chart); the 12-14 pair's premarket settle (check Tuesday night: both `official: true`,
+  verdicts unchanged, `provisional` close 697.37 recorded against 697.43); the new run's boot log (not served while in progress);
+  `HIST_SYMBOLS` on a real run (still unset).
+
 ### 2026-12-14 — scheduled run 32
 - Checked: 85 tests and smoke green before changes (no commits or issues from Edwin since run 31). Feed loop in progress on `5e6ec47` (run
   49202269315, the 5.5-hour handoff dispatched 22:00 ET Sunday, cycle 103, overnight phase, index.json 0.6 min old at 00:10 ET; fast 77/77 with
