@@ -52,6 +52,40 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-16 — scheduled run 34
+- Checked: 87 tests and smoke green before changes (no commits or issues from Edwin since run 33). Feed loop in progress on `2469ad6` (run
+  49706345261, the 5.5-hour handoff dispatched 22:00 ET Tuesday, cycle 99, overnight phase, index.json 0.8 min old at 00:10 ET; fast 77/77
+  with 0 fails and **no `b:ROKU`** — run 33's universe fix verified live; sweep 5050/5050, 0 429s, symbols 11462/5050 optionable with 243 new,
+  macro hourly ok, push 4.6 s). The hourly watchdog cron fired Tuesday 20:23 ET (success, 13 s) — no false restart. Tuesday was a session and the
+  handoffs stayed clear of the close: close-read.json is the 15:58 final (v2, **SELL A −100**, −$10.25B net on $30.27B core, −$38.61B on
+  $110.65B market over 7 sweeps, SPY 689.54 → 688.69 at 16:03, −0.123%, `hit: true`; the 15:50 call was SELL B −41, also a hit; gamma stale as
+  expected). close-reads.json 46 reads, record 8/14 (C 3/9, B 3/3, D 2/2). close-sweeps.json 16 sweeps, newest 15:56 ET, billions. **Run 33's
+  check:** the 12-14 pair settled `official: true` at 09:30:17 Tuesday with verdicts unchanged and `provisional` 697.37 recorded — but against
+  697.33, not 697.43 (see Found). breadth `day: 2026-12-15` (638 up / 2057 down, 25.9% above the 50-day, 21.2% above the 20-day). anomalies.json
+  2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest 6.26 days (the weekly refresh fires today once a name passes 7 days). macro (EFFR
+  4.14% on 12-14, fed funds 4.00–4.25% inferred; yields 4/4 with 10y 4.839 vs prev 4.859, 30y 5.243; BLS November unchanged; next rows
+  import/export prices 12-17, quad witching 12-18, GDP/PCE 12-23) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 630.8 h
+  old; `fail` is the tier-B dozen `cb:*:http 403` only — the Cboe outage's twenty-seventh calendar day, no decision on the Backlog proposal yet.
+- Found 1 (feed): **the premarket settle judged every day against the wrong close.** The settle runs once, on the first SPY quote whose chart
+  is on the new session (09:30:0x ET), and Yahoo's `chartPreviousClose` at that moment is not the official close: five sessions in a row the
+  settled figure differed from the next afternoon's `spy.prev` (12-08 724.37 vs 724.36, 12-09 724.69 vs 724.75, 12-10 703.72 vs 703.50, 12-11
+  705.36 vs 705.29, 12-14 697.33 vs 697.43), and Robinhood's daily bars (`get_equity_historicals`, read-only) agree with the afternoon figure
+  every time. No verdict flipped on the five days (re-judged by hand against Robinhood's closes), so the record 8/14 stands; a 15:50 print
+  within ~20 cents of the close would have been judged on the wrong number.
+- Fixed: `settleCloseReads()` in scripts/close-read.mjs no longer skips an `official` read — it skips one whose recorded close is within a cent
+  of `prevClose`, and judges the rest again; `provisional` is kept as the 16:03 verdict through every correction, `resettled` counts them,
+  `resolvedAt` is kept, the record is rebuilt. `settleAgainstOfficialClose()` in scripts/snapshot.mjs remembers the previous close it settled
+  per chart session (`CR.settled[session] = prev`) instead of `true`, so a moved `prev` runs the pass again and an unchanged one costs nothing.
+  New test in test/close-read.test.mjs (the 09:30 pass, a sub-cent no-op, the afternoon correction turning a flat BUY miss into a hit,
+  provisional unchanged, `resettled` 1 then 2, the no-provisional case; fails on `2469ad6`). README test count 88. Commit ca36764. An offline
+  `--once` cycle on fake-net ran clean. Run 49706345261 cancelled, 49724923403 is the loop now on ca36764 (330 minutes; cycle 1 fast 77/77).
+  The five already-settled days keep their cent-off closes on the data branch (the pass only revisits the session before the chart's); the
+  12-15 pair is the first to be corrected, on Wednesday afternoon's quote.
+- State: 88 tests green, smoke clean; app.html unchanged (v77 stays, no artifact republish). Nothing taken from the Backlog (the fix was the
+  night's one change).
+- Not verified: github.io (unreachable from here); the correction on a live session (check Wednesday night: both 12-15 reads `official: true`,
+  `close` equal to the 12-16 reads' `spy.prev`, `resettled: 1` if the 09:30 figure was off again, `provisional` still 688.69); the new run's boot log (not served while in progress); `HIST_SYMBOLS` on a real run (still unset); the weekly hist refresh (Wednesday).
+
 ### 2026-12-15 — scheduled run 33
 - Checked: 85 tests and smoke green before changes (no commits or issues from Edwin since run 32). Feed loop in progress on `65d32b5` (run
   49432134719, the 5.5-hour handoff dispatched 19:46 ET Monday, cycle 213, overnight phase, index.json 1.5 min old at 00:10 ET; fast 77/77 with
