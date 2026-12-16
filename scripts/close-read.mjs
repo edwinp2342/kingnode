@@ -165,17 +165,23 @@ export function resolveCloseRead(read, closePx) {
 // The official close arrives late: at 16:03 Yahoo's price can still be the last continuous trade while the closing auction's print lands
 // minutes later (2026-11-20, an expiration Friday: the reads were judged against 687.52, the settled close was 689.81, +0.33%). The next
 // session's chartPreviousClose is the settled close, so once the quote's chart has moved on to a later session (chartSession, the ET date of
-// its regularMarketTime) the reads of the trading day before it are judged again, once, against `prevClose`; the first verdict is kept
-// as `provisional` when the close differed (a read the 16:03 pass never resolved is judged here). Returns how many reads were settled;
-// the record is rebuilt when any were.
+// its regularMarketTime) the reads of the trading day before it are judged again against `prevClose`; the first verdict is kept as
+// `provisional` when the close differed (a read the 16:03 pass never resolved is judged here). The first quote of the new session is not
+// the last word either: at 09:30 Yahoo's chartPreviousClose is still off the official close by cents (2026-12-08 … 12-14, five sessions in a
+// row: 724.37 / 724.36, 724.69 / 724.75, 703.72 / 703.50, 705.36 / 705.29, 697.33 / 697.43 — the second number is the official close, which
+// Yahoo reports by the afternoon), so a read already `official` is judged again whenever `prevClose` moves by a cent or more while the chart
+// is still on the session after it; `provisional` stays the 16:03 verdict, `resettled` counts the corrections. Returns how many reads were
+// settled; the record is rebuilt when any were.
 export function settleCloseReads(hist, prevClose, prevSession, now = Date.now()) {
   if (!hist?.reads?.length || !(prevClose > 0) || !prevSession) return 0;
   let n = 0;
   for (const r of hist.reads) {
-    if (r.date !== prevSession || r.outcome?.official) continue;
+    if (r.date !== prevSession || (r.outcome?.official && Math.abs((r.outcome.close ?? 0) - prevClose) < 0.01)) continue;
     const o = resolveCloseRead(r, prevClose); if (!o) continue;
     const was = r.outcome; r.outcome = { ...o, official: true, resolvedAt: was?.resolvedAt ?? now, settledAt: now }; // a read the 16:03 pass missed is judged here for the first time
-    if (was && Math.abs((was.close ?? 0) - o.close) >= 0.01) r.outcome.provisional = { close: was.close, movePct: was.movePct, dir: was.dir, hit: was.hit };
+    if (was?.provisional) r.outcome.provisional = was.provisional; // the 16:03 verdict, kept through every correction
+    else if (was && Math.abs((was.close ?? 0) - o.close) >= 0.01) r.outcome.provisional = { close: was.close, movePct: was.movePct, dir: was.dir, hit: was.hit };
+    if (was?.official) r.outcome.resettled = (was.resettled || 0) + 1;
     n++;
   }
   if (n) hist.record = closeReadRecord(hist.reads.filter(isCallRead));

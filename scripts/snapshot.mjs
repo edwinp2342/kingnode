@@ -288,12 +288,13 @@ async function marketLoop() {
 }
 // ---------- the closing read: 3:50 (the call), 3:58 (final), resolved after the bell against SPY's official close ----------
 // once the SPY quote's chart is on a later session, its chartPreviousClose is the settled close of the session before — the reads judged
-// at 16:03 against a possibly pre-auction price are judged again against it (see settleCloseReads); one pass per chart session
+// at 16:03 against a possibly pre-auction price are judged again against it (see settleCloseReads); one pass per chart session and
+// previous close — Yahoo's 09:30 figure is off by cents until the afternoon, so a moved `prev` runs the pass again
 function settleAgainstOfficialClose() {
   const q = readJSON("data/quotes.json", null); const spy = (q?.quotes || []).find(x => x.symbol === "SPY"); if (!spy?.regT || !(spy.prev > 0)) return;
-  const chartSession = etNow(new Date(spy.regT)).date; if (CR.settled[chartSession]) return;
+  const chartSession = etNow(new Date(spy.regT)).date; if (CR.settled[chartSession] === spy.prev) return;
   const prevSession = prevTradingDay(chartSession); const hist = readJSON("data/close-reads.json", null);
-  const n = settleCloseReads(hist, spy.prev, prevSession); CR.settled[chartSession] = true; if (!n) return;
+  const n = settleCloseReads(hist, spy.prev, prevSession); CR.settled[chartSession] = spy.prev; if (!n) return;
   hist.at = Date.now(); writeJSON("data/close-reads.json", hist);
   const cur = readJSON("data/close-read.json", null); const same = cur && hist.reads.find(r => r.date === cur.date && r.label === cur.label);
   if (same) writeJSON("data/close-read.json", { ...same, record: hist.record }); else if (cur) writeJSON("data/close-read.json", { ...cur, record: hist.record });

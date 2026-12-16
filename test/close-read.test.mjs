@@ -73,6 +73,33 @@ test("settleCloseReads: the next session's previous close re-judges the day befo
   assert.equal(settleCloseReads(same, 0, "2026-11-19"), 0); assert.equal(settleCloseReads(same, 700, null), 0); assert.equal(settleCloseReads(null, 700, "2026-11-19"), 0);
 });
 
+test("settleCloseReads: a read already official is judged again when the previous close moves (2026-12-14: 697.37 at 16:03, 697.33 at 09:30, 697.43 by the afternoon); provisional stays the 16:03 verdict", () => {
+  const read = (label, side, grade, px, outcome) => ({ date: "2026-12-14", label, side, grade, score: side === "BUY" ? 40 : -40, spy: { px, prev: 705.29 }, outcome });
+  const hist = { reads: [
+    read("15:50", "SELL", "C", 700.25, { close: 697.37, movePct: -0.411, dir: "down", hit: true, resolvedAt: 1 }),
+    read("15:58", "SELL", "A", 698.8, { close: 697.37, movePct: -0.205, dir: "down", hit: true, resolvedAt: 1 }),
+    // a BUY read whose verdict the cents decide: 697.33 is a −0.03% "flat" miss, 697.43 is an "up" hit
+    read("16:05", "BUY", "C", 697.18, { close: 697.37, movePct: 0.027, dir: "flat", hit: false, resolvedAt: 1 }) ] };
+  assert.equal(settleCloseReads(hist, 697.33, "2026-12-14", 100), 3, "the 09:30 quote settles all three");
+  const [call, fin, late] = hist.reads;
+  assert.equal(call.outcome.close, 697.33); assert.equal(call.outcome.official, true); assert.deepEqual(call.outcome.provisional, { close: 697.37, movePct: -0.411, dir: "down", hit: true });
+  assert.equal(late.outcome.dir, "flat"); assert.equal(late.outcome.hit, false); assert.equal(late.outcome.resettled, undefined);
+  assert.equal(settleCloseReads(hist, 697.335, "2026-12-14", 101), 0, "under a cent is the same close"); assert.equal(call.outcome.settledAt, 100);
+  assert.equal(settleCloseReads(hist, 697.43, "2026-12-14", 102), 3, "the afternoon's previous close judges all three again");
+  assert.equal(call.outcome.close, 697.43); assert.equal(call.outcome.movePct, -0.403); assert.equal(call.outcome.hit, true); assert.equal(call.outcome.official, true);
+  assert.equal(call.outcome.resolvedAt, 1, "the 16:03 timestamp is kept"); assert.equal(call.outcome.settledAt, 102); assert.equal(call.outcome.resettled, 1);
+  assert.deepEqual(call.outcome.provisional, { close: 697.37, movePct: -0.411, dir: "down", hit: true }, "provisional is still the 16:03 verdict, not the 09:30 one");
+  assert.equal(fin.outcome.close, 697.43); assert.equal(fin.outcome.movePct, -0.196); assert.equal(fin.outcome.hit, true);
+  assert.equal(late.outcome.dir, "up"); assert.equal(late.outcome.hit, true, "the corrected close turns the flat miss into a hit"); assert.equal(late.outcome.resettled, 1);
+  assert.deepEqual(hist.record, { byGrade: { C: { n: 1, hits: 1 } }, all: { n: 1, hits: 1 } }, "the record is rebuilt from the corrected verdicts");
+  assert.equal(settleCloseReads(hist, 697.43, "2026-12-14", 103), 0, "the same close again does nothing"); assert.equal(call.outcome.resettled, 1);
+  assert.equal(settleCloseReads(hist, 697.45, "2026-12-14", 104), 3); assert.equal(call.outcome.resettled, 2, "a second correction counts");
+  // a read first settled on an unchanged close (no provisional) gets the 16:03 verdict as provisional when a later correction moves it
+  const one = { reads: [read("15:50", "SELL", "C", 700.25, { close: 697.33, movePct: -0.417, dir: "down", hit: true, resolvedAt: 1 })] };
+  assert.equal(settleCloseReads(one, 697.33, "2026-12-14", 100), 1); assert.equal(one.reads[0].outcome.provisional, undefined);
+  assert.equal(settleCloseReads(one, 697.43, "2026-12-14", 101), 1); assert.deepEqual(one.reads[0].outcome.provisional, { close: 697.33, movePct: -0.417, dir: "down", hit: true });
+});
+
 test("a chain read before today's open (a chain outage) never sets the gamma factor or its multiplier; a same-day chain does", () => {
   // a mild sell-side tape, so the score sits inside the clamp and the 1.1× negative-gamma multiplier is visible
   const sell = { bars1m: { SPY: day(760, { lateDrift: -0.00005, lateVol: 1200 }), QQQ: day(690, { lateDrift: -0.00005, lateVol: 1200 }), IWM: day(280, { lateDrift: -0.00004, lateVol: 1200 }) }, quotes: {}, breadth: { series: [[at350 - 35 * 60e3, 1500, 1300, 50, 50], [at350 - 60e3, 1350, 1450, 48, 46]] }, sweeps: [{ at: at350 - 5 * 60e3, up: 4e9, dn: 6e9, net: -2e9, total: 10e9, vol: 1, n: 5000 }], label: "15:50" };
