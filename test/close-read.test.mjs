@@ -176,6 +176,11 @@ test("app: closeReadSettledNote says whether a verdict is provisional, official,
   const re = ctx.note({ close: 689.81, movePct: 0.372, hit: false, official: true, provisional: { close: 687.52, movePct: 0.04, hit: false } });
   assert.match(re, /Official close 689.81; the 4:03 PM print was 687.52 \(\+0.04%\)\./);
   assert.match(ctx.note({ close: 689.81, movePct: 0.372, hit: false, official: true, provisional: { close: 687.5, movePct: -0.2, hit: true } }), /first judged a right call/);
+  // prices print with two decimals (the feed stores 688.7, not 688.70), and the corrections after the 9:30 settle are counted (12-15: three)
+  const re3 = ctx.note({ close: 688.57, movePct: -0.141, hit: true, official: true, resettled: 3, provisional: { close: 688.7, movePct: -0.123, hit: true } });
+  assert.equal(re3, " Official close 688.57 (corrected 3 times after the 9:30 settle); the 4:03 PM print was 688.70 (-0.123%).");
+  assert.equal(ctx.note({ close: 697.4, hit: false, official: true, resettled: 1 }), " Official close 697.40 (corrected once after the 9:30 settle).");
+  assert.equal(ctx.note({ close: 715.87, hit: false, official: true, resettled: 0 }), " Official close.");
 });
 
 test("app: closeReadShift puts the 3:50 read beside the 3:58 only when the call changed, naming the factors that moved", async () => {
