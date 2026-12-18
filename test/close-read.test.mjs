@@ -183,6 +183,20 @@ test("app: closeReadSettledNote says whether a verdict is provisional, official,
   assert.equal(ctx.note({ close: 715.87, hit: false, official: true, resettled: 0 }), " Official close.");
 });
 
+test("app: closeReadVerdictMark on the Data status row says ✓ / ✗ and flags a verdict the official close has not settled yet", async () => {
+  const fs = await import("node:fs"); const vm = await import("node:vm");
+  const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8"); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const i = js.indexOf("function closeReadVerdictMark("); assert.ok(i >= 0, "closeReadVerdictMark lives in app.html"); let j = js.indexOf("{", i), depth = 0; for (; j < js.length; j++) { if (js[j] === "{") depth++; else if (js[j] === "}") { depth--; if (!depth) break; } }
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(js.slice(i, j + 1) + "\nthis.mark = closeReadVerdictMark;", ctx);
+  assert.equal(ctx.mark(null), "", "no outcome yet — the read is open");
+  assert.equal(ctx.mark({ close: 719.05, hit: null }), "", "a balanced read on a moving close is not judged");
+  assert.equal(ctx.mark({ close: 719.05, hit: true }), " ✓ (provisional)", "the 16:03 verdict, before the 09:30 settle (12-17 at 00:10 ET)");
+  assert.equal(ctx.mark({ close: 696.1, hit: false }), " ✗ (provisional)");
+  assert.equal(ctx.mark({ close: 696.15, hit: false, official: true, resettled: 3 }), " ✗", "settled on the official close — the plain mark");
+  assert.equal(ctx.mark({ close: 688.57, hit: true, official: true }), " ✓");
+  const row = js.indexOf('row("Closing read"'); assert.ok(row >= 0 && js.slice(row, row + 400).includes("closeReadVerdictMark(CRD.d.outcome)"), "the Data status row uses it");
+});
+
 test("app: closeReadShift puts the 3:50 read beside the 3:58 only when the call changed, naming the factors that moved", async () => {
   const fs = await import("node:fs"); const vm = await import("node:vm");
   const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8"); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
