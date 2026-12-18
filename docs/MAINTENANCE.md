@@ -52,6 +52,42 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-18 — scheduled run 36
+- Checked: 88 tests and smoke green before changes (no commits or issues from Edwin since run 35; the workspace clone had a detached HEAD at
+  77a63cb with local `main` stale at 3ecdf58 — `main` was moved to HEAD before the push). Feed loop in progress on `77a63cb` (run 50195491833,
+  the 5.5-hour handoff dispatched 19:47 ET Thursday, cycle 208, overnight phase, index.json 1.3 min old at 00:10 ET; fast 77/77 with 0 fails,
+  sweep 5032/5032, 0 429s, symbols 11447/5032 optionable with 253 new, macro hourly ok, push 5.8 s; `fail` is the tier-B dozen `cb:*:http 403`
+  only). The data.yml schedule fired Thursday 16:17 and 20:30 ET (success, 12–14 s) — no false restart; Thursday's 14:20 ET run (50136900091)
+  covered the close and was cancelled at the 19:47 handoff as designed. Thursday was a session: close-read.json is the 15:58 final (v2, BUY C +21,
+  −$236M net on $37.78B core, −$3.95B on $132.58B market over 7 sweeps, SPY 717.96 → 719.05 at 16:03, +0.152%, `hit: true`; the 15:50 call was
+  BALANCED D −14, not judged; gamma stale as expected). Robinhood's official 12-17 close (read-only): 719.14 — 9 cents above the 16:03 print, so
+  Friday's 09:30 settle should move it (and SPY's +3.3% day is real: 696.15 → 719.14). close-reads.json 50 reads, record 8/14 (C 3/9, B 3/3,
+  D 2/2 — the record keys on the 15:50 calls, both of this week's were BALANCED). close-sweeps.json 16 sweeps, newest 15:57 ET, billions.
+  **Run 35's checks verified live:** both 12-16 reads `official: true`, `close` 696.15 = the 12-17 reads' `spy.prev` = Robinhood's daily bar,
+  `provisional` 696.10 kept, `resettled: 3`, and closeReadSettledNote() on those outcomes reads "Official close 696.15 (corrected 3 times after
+  the 9:30 settle); the 4:03 PM print was 696.10 (−0.268%)" — the v78 note on live data. breadth `day: 2026-12-17` (2261 up / 456 down, 35.4%
+  above the 50-day, 36.2% above the 20-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest 1.25 days (bars through
+  12-16). macro (EFFR 4.14% on 12-16, fed funds 4.00–4.25% inferred; yields 4/4 with 10y 4.971 vs prev 4.895, 30y 5.364; BLS November
+  unchanged; next rows quad witching 12-18, GDP/PCE 12-23, the 12-24 half day — both the feed's market clock and the app carry 12-24 at 13:00
+  and 12-25 closed) ok. scan 337 rows (77 core + 150 tier B), `at` 11-19 (frozen); chainAt 678.8 h old — the Cboe outage's twenty-ninth calendar
+  day, no decision on the Backlog proposal yet. Rendered app.html headlessly against a shallow clone of tonight's data branch served as `data/`
+  with the CDN unreachable: all 22 tabs, no page errors, `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null /
+  [object Object] / Infinity — clean; the Data status card reads "overnight · wrote 1m ago · push 4.8s", the closing-read card "BUY-SIDE · GRADE C ·
+  Resolved: SPY 717.96 → 719.05 (+0.152%) … right call. Provisional — judged on the 4:03 PM price".
+- Found 0 bugs. Improvement (seen while checking): the Data status row said "15:58 BUY C ✓" for a verdict the official close has not settled
+  yet — the same mark it shows once settled, though the feed can flip it at 09:30 (and corrects it again when Yahoo's previous close moves).
+- Changed: `closeReadVerdictMark()` in app.html — "✓ (provisional)" / "✗ (provisional)" until `outcome.official`, the plain mark after, nothing
+  for a balanced or unjudged read; the Data status row uses it. New test in test/close-read.test.mjs (fails on v78); README test count 89.
+  App v79 (KN_VERSION, sw.js CACHE, index.html). Commit 271be8a.
+- State: 89 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact republished (version 50 — the live
+  page was byte-identical to the repo's v78 app.html inside the publisher's 546-byte wrapper; the publisher refused the first two attempts as
+  "unviewed", the third went through; the 94 bundled snapshot files left in place). No backlog item taken (the Cboe headers and the Lab names
+  still need Edwin, FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the "(provisional)" mark clearing on a live settle (check Friday night: the 12-17 reads
+  `official: true` with `close` 719.14, the status row showing the plain mark, and Friday's own quad-witching read — the closing auction's print
+  lands late on an expiration Friday, 11-20); the running run's boot log (not served while in progress); `HIST_SYMBOLS` on a real run (the
+  Actions variables endpoint is not reachable through this proxy).
+
 ### 2026-12-17 — scheduled run 35
 - Checked: 88 tests and smoke green before changes (no commits or issues from Edwin since run 34). Feed loop in progress on `8309ca5` (run
   49964061690, the 5.5-hour handoff dispatched 22:01 ET Wednesday, cycle 100, overnight phase, index.json 0.9 min old at 00:10 ET; fast 77/77
