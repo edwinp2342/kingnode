@@ -35,6 +35,10 @@ most one small improvement from the backlog when everything is clean. Each run a
 - Suspicious flow: per-sector roll-up (which sectors are drawing the money today).
 - Macro tab: FRED series as Lab features once a FRED key is configured.
 - Docs: keep README's feature list and test counts current.
+- Question for Edwin (2026-12-19): the app's Robinhood quote path prefers `adjusted_previous_close` over `previous_close` (app.html, `rhQuote`),
+  so on an ex-dividend day the broker tape's day change is against the dividend-adjusted close (Robinhood's own convention), while the feed's
+  settle now uses the raw close. Swapping the order fixes dividends but would break the day on a split (Robinhood's `previous_close` is
+  unadjusted there). Leave as is unless Edwin wants the raw convention everywhere; a reply in the nightly session settles it.
 - Proposal (needs Edwin): **the Cboe 403 is a request-shape block, answered by the probe on 2026-11-24** (run 45331499016, `probe/probe.json` on the
   `probe` branch): the SPY chain returns 403 (a Cloudflare "Attention Required" page) for the feed's user agent, an empty one, curl's and a plain
   browser UA alike, and 200 with the real 5.7 MB chain once the browser-shaped headers go with it (`accept: application/json`, `accept-language`,
@@ -51,6 +55,44 @@ most one small improvement from the backlog when everything is clean. Each run a
   app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-19 — scheduled run 37
+- Checked: 89 tests and smoke green before changes (no commits or issues from Edwin since run 36). Feed loop in progress on `85c0ad5` (run
+  50440767852, the 5.5-hour handoff dispatched 23:00 ET Friday, cycle 6, closed phase, index.json 7 min old at 00:10 ET on the 10-minute
+  cadence; fast 77/77 with 0 fails, sweep 5031/5031, 0 429s, macro hourly ok, push 3.7 s; `fail` is the periodic full retry — all 77 core
+  chains `c:*:http 403` plus the tier-B dozen). The schedule fired Friday 15:35 and 19:36 ET (success) — no false restart. Friday was a
+  session (quad witching): close-read.json is the 15:58 final (v2, BUY B +52, +$4.42B net on $40.67B core, +$9.82B on $147.68B market over 7
+  sweeps, SPY 726.61 → 727.33 at 16:03, +0.099%, `hit: true`; the 15:50 call BUY C, also a hit; gamma stale as expected). close-reads.json 52
+  reads, record 9/15 (C 4/10, B 3/3, D 2/2). close-sweeps.json billions. breadth `day: 2026-12-18` (1828 up / 890 down, 39.6% above the 50-day,
+  43.8% above the 20-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, refreshed 2.25 days ago, bars through 12-16. macro
+  (EFFR 4.14% on 12-17, yields 4/4, BLS ok; next rows GDP/PCE 12-23, the 12-24 half day, 12-25 closed) ok. scan 337 rows, `at` 11-19 (frozen);
+  chainAt 702.8 h old — the Cboe outage's thirtieth calendar day, no decision on the Backlog proposal yet.
+- **Found 1 bug (feed, data-corrupting).** Run 36's check item: the 12-17 reads did settle `official: true` at 09:30 Friday — against **716.80**,
+  not Robinhood's 719.14. Friday 12-18 was SPY's quarterly ex-dividend date (Robinhood fundamentals, read-only: `ex_dividend_date 2026-12-18`),
+  and Yahoo's `chartPreviousClose` on an ex-date is the dividend-adjusted baseline (716.803 = 719.14 less the distribution; closes.json's daily
+  series carried the raw 719.14, Robinhood's 12-17 bar 719.14). So the tape showed SPY +1.37% all Friday for a +1.04% day, the 12-18 reads
+  recorded `spy.prev` 716.803, and the settle re-judged both 12-17 reads against 716.80: the 15:58 BUY C (717.96 → 719.14, a hit) was flipped to
+  a **miss** (`resettled: 3`). The record was not touched (the 12-17 call was BALANCED, `hit: null`), but the final read's verdict and the card
+  were wrong, and every future ex-date (March, June, September, December for SPY; the stocks on their own dates) would do the same.
+- Changed, two commits, both feed: **9f5dfa4** — `prevCloseOf()` in scripts/market.mjs reads Yahoo's `previousClose` before `chartPreviousClose`
+  (the live quote, the market sweep and the API's bars session); new test/prev-close.test.mjs. The run on it still read 716.803 after hours
+  (both fields adjusted, or `previousClose` absent when closed), so **6b5fe6b** — `officialCloseFor()` in close-read.mjs: the settle uses
+  closes.json's raw daily close while its last SPY bar is the session being judged (`outcome.src: "daily"`), the quote's prev only as the
+  fallback (`"quote"`); a quote that disagrees with a daily-settled verdict by ≥ 0.1% (a dividend, not the auction's cents) leaves it alone,
+  a cents move still corrects it; `settleAgainstOfficialClose()` keys its once-per-figure memory on the chosen close. Test built from the real
+  12-17 pair in test/close-read.test.mjs. README count 92. Feed run cancelled and redispatched twice (50447806610 on 9f5dfa4 re-flipped the
+  first repair — its per-run settle memory saw 716.803 again — then 50448416929 on 6b5fe6b, 00:21 ET, 5.5 h).
+- Data repaired on the `data` branch (commit 35206a2, between the cancel and the redispatch): the 12-17 reads re-settled with
+  `settleCloseReads(hist, 719.14, "2026-12-17", now, "daily")` — 15:58 BUY C `close` 719.14, +0.164%, `hit: true`, `src: daily`, `resettled: 6`
+  (the counter kept counting through the two flips; the card will say "corrected 6 times"); the 15:50 BALANCED stays unjudged; the 12-18 reads'
+  `spy.prev` set to 719.14. Verified live: the new run's boot wrote index.json and left close-reads.json alone (the 716.803 quote no longer
+  re-judges them). Record unchanged, 9/15.
+- State: 92 tests green, smoke clean; app.html unchanged (v79 stays; no artifact publish). No backlog item taken.
+- Not verified: github.io (unreachable from here); the daily-source settle on a live 09:30 (Monday: the 12-18 reads should settle against
+  closes.json's 727.39 — the 16:03 print was 727.33 — with `src: "daily"`, and Monday's sweep after the close must not undo it); whether
+  Yahoo's `previousClose` is raw during regular hours on an ex-date (the tape's day change may still be the adjusted figure that day — a
+  cosmetic question now that the settle no longer depends on it); the app's Robinhood quote path reads `adjusted_previous_close` first
+  (app.html ~1042), so the broker tape has the same ex-date convention — added to the Backlog as a question for Edwin, not changed.
 
 ### 2026-12-18 — scheduled run 36
 - Checked: 88 tests and smoke green before changes (no commits or issues from Edwin since run 35; the workspace clone had a detached HEAD at
