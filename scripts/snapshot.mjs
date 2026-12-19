@@ -12,7 +12,7 @@
 // GitHub firing the hourly cron — which it skips freely. The cron stays as the restarter if a run ever dies.
 import { fetchChain, fetchBars } from "../api/_lib/data.js";
 import { computeLevels } from "../api/_lib/levels.js";
-import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON } from "./market.mjs";
+import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON, prevCloseOf } from "./market.mjs";
 import { refreshMacro } from "./macro.mjs";
 import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "./close-read.mjs";
 import { detectAnomalies } from "./anomalies.mjs";
@@ -72,7 +72,7 @@ async function liveFetch(sym) {
   const q = res0.indicators?.quote?.[0] || {}, closes = (q.close || []), ts = res0.timestamp || [];
   let last = +m.regularMarketPrice || 0, lastT = (m.regularMarketTime || 0) * 1000;
   for (let i = closes.length - 1; i >= 0; i--) if (closes[i] != null) { last = closes[i]; lastT = ts[i] * 1000; break; }
-  const price = (YAHOO[sym] && last) ? last : (+m.regularMarketPrice || last), prev = +(m.chartPreviousClose ?? m.previousClose ?? price); // indices: Yahoo's meta price can lag the bars by an hour after the close
+  const price = (YAHOO[sym] && last) ? last : (+m.regularMarketPrice || last), prev = prevCloseOf(m) ?? price; // indices: Yahoo's meta price can lag the bars by an hour after the close; prevCloseOf: the raw previous close, not the dividend-adjusted chart baseline
   const div = sym === "XSP" ? 10 : 1;
   const bars = []; for (let i = 0; i < ts.length; i++) if (q.close?.[i] != null && q.open?.[i] != null) bars.push([ts[i] * 1000, +(q.open[i] / div).toFixed(4), +(q.high[i] / div).toFixed(4), +(q.low[i] / div).toFixed(4), +(q.close[i] / div).toFixed(4), q.volume?.[i] || 0]);
   const tp = m.currentTradingPeriod || {};

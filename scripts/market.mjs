@@ -16,6 +16,11 @@ const ALIAS = { "BRK.B": "BRK-B", "BF.B": "BF-B" };
 const ySym = s => YAHOO[s] || ALIAS[s] || s.replace(".", "-");
 
 export function readJSON(path, fallback) { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return fallback; } }
+// The previous close from a Yahoo chart response. `chartPreviousClose` is the chart's baseline and is dividend-adjusted on an ex-dividend
+// day (2026-12-18, SPY's quarterly ex-date: 716.803 against the official 12-17 close 719.14 — the tape showed +1.37% for a +1.04% day and
+// the 12-17 closing reads were re-judged against it, the final flipped to a miss); `previousClose` is the raw figure the brokers and the
+// daily series carry (closes.json had 719.14), so it wins whenever Yahoo sends it. Both are equal on an ordinary day.
+export function prevCloseOf(meta) { const raw = +meta?.previousClose, chart = +meta?.chartPreviousClose; return raw > 0 ? raw : chart > 0 ? chart : null; }
 // write to a temp file and rename, so a push that lands mid-write never ships half a file
 export function writeJSON(path, obj) { const tmp = path + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, path); }
 
@@ -80,7 +85,7 @@ export async function sweepMarket(symbols, { concurrency = 12, path = "data/mark
   const prev = readJSON(path, null); const q = { ...(prev?.q || {}) }; const t0 = Date.now(); let ok = 0, r429 = 0; const avg = closes?.c || {};
   const errors = await pool(symbols, concurrency, async sym => {
     const res0 = await chartMeta(sym); const m = res0.meta; const last = +m.regularMarketPrice || 0; if (!last) throw new Error("no price");
-    const prevC = +(m.chartPreviousClose ?? m.previousClose ?? 0) || null;
+    const prevC = prevCloseOf(m);
     q[sym] = [+last.toFixed(4), prevC ? +prevC.toFixed(4) : null, prevC ? +((last / prevC - 1) * 100).toFixed(2) : null, +(m.regularMarketVolume || 0), (m.regularMarketTime || 0) * 1000, m.marketState || null, avg[sym + ":v"] || null, m.fulldayPrice != null ? +(+m.fulldayPrice).toFixed(4) : null]; ok++; // the 20-day average volume rides along so relative volume needs no second file; fulldayPrice is the latest print in any session (overnight included)
   });
   r429 = errors.filter(e => e[1] === "429").length;
