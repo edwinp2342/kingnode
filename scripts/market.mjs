@@ -18,8 +18,9 @@ const ySym = s => YAHOO[s] || ALIAS[s] || s.replace(".", "-");
 export function readJSON(path, fallback) { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return fallback; } }
 // The previous close from a Yahoo chart response. `chartPreviousClose` is the chart's baseline and is dividend-adjusted on an ex-dividend
 // day (2026-12-18, SPY's quarterly ex-date: 716.803 against the official 12-17 close 719.14 — the tape showed +1.37% for a +1.04% day and
-// the 12-17 closing reads were re-judged against it, the final flipped to a miss); `previousClose` is the raw figure the brokers and the
-// daily series carry (closes.json had 719.14), so it wins whenever Yahoo sends it. Both are equal on an ordinary day.
+// the 12-17 closing reads were re-judged against it, the final flipped to a miss). `previousClose` is read first because it is the quote's
+// own field, but a run on this code still got 716.803 after hours that night, so on an ex-date neither field is the raw close: the daily
+// series (closes.json) is, and the closing-read settle uses it (officialCloseFor in close-read.mjs). Both fields are equal on an ordinary day.
 export function prevCloseOf(meta) { const raw = +meta?.previousClose, chart = +meta?.chartPreviousClose; return raw > 0 ? raw : chart > 0 ? chart : null; }
 // write to a temp file and rename, so a push that lands mid-write never ships half a file
 export function writeJSON(path, obj) { const tmp = path + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, path); }

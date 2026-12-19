@@ -1,7 +1,7 @@
 // The closing read and the anomaly pass, on synthetic days built to lean one way.   `node --test test/close-read.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, gradeOf, sideOf, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "../scripts/close-read.mjs";
+import { signedFlow, vwap, cleanBars, sweepDelta, computeCloseRead, resolveCloseRead, closeReadRecord, settleCloseReads, officialCloseFor, gradeOf, sideOf, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "../scripts/close-read.mjs";
 import { prevTradingDay, sessionCloseMin, marketPhase, handoffMoment } from "../scripts/market-clock.mjs";
 import { detectAnomalies, baselines, sessionFraction, directionalPremium } from "../scripts/anomalies.mjs";
 
@@ -353,4 +353,37 @@ test("the market factor survives a handoff: a successor seeds the predecessor's 
   assert.equal(handoffMoment(at(15, 44, 59)), at(15, 44, 59), "15:44 is before the window"); assert.equal(handoffMoment(at(16, 5)), at(16, 5), "16:05 is after it"); assert.equal(handoffMoment(at(10, 32)), at(10, 32), "the rest of the day is untouched");
   assert.equal(handoffMoment(Date.UTC(2026, 11, 12, 20, 58)), Date.UTC(2026, 11, 12, 20, 58), "Saturday 15:58 is nothing to move around"); assert.equal(handoffMoment(Date.UTC(2026, 11, 25, 20, 58)), Date.UTC(2026, 11, 25, 20, 58), "nor Christmas");
   const half = Date.UTC(2026, 10, 27, 17, 58); assert.equal(Math.round((half - handoffMoment(half)) / 60e3), 14, "the half day's window is 12:45–13:05: 12:58 → 12:44"); assert.equal(handoffMoment(Date.UTC(2026, 10, 27, 20, 58)), Date.UTC(2026, 10, 27, 20, 58), "15:58 on the half day is long after the bell");
+});
+
+// 2026-12-18, SPY's quarterly ex-dividend date: the quote's previous close was Yahoo's dividend-adjusted 716.803 while the official 12-17
+// close was 719.14 (closes.json's daily series and Robinhood's bar). The 09:30 settle re-judged both 12-17 reads against 716.80 and the 15:58
+// BUY C (717.96 → 719.14, a hit) became a miss. The daily series is the official close while its last bar is the session being judged, and a
+// quote that disagrees with a daily-settled verdict by 0.1% or more (a dividend, not the auction's cents) leaves it alone.
+test("closing read settle: the daily series' raw close beats the quote's dividend-adjusted previous close", () => {
+  const closes = { at: 1797628562816, c: { SPY: [696.15, 719.14, 727.39], "SPY:t": 1797604200000 } }; // last bar 2026-12-18 09:30 ET
+  assert.deepEqual(officialCloseFor("2026-12-18", closes, 727.3), { close: 727.39, src: "daily" }, "Monday 09:30: Friday is the series' last bar");
+  assert.deepEqual(officialCloseFor("2026-12-17", closes, 716.803), { close: 716.803, src: "quote" }, "the series has moved on — the quote is the fallback");
+  assert.deepEqual(officialCloseFor("2026-12-18", null, 727.3), { close: 727.3, src: "quote" }, "no series yet");
+  assert.equal(officialCloseFor("2026-12-17", closes, 0), null, "nothing to settle against"); assert.equal(officialCloseFor("2026-12-18", closes, 0)?.close, 727.39, "the series alone is enough");
+  const read = (label, side, grade, px, outcome) => ({ date: "2026-12-17", label, kind: label === "15:50" ? "call" : "final", side, grade, spy: { px, prev: 696.15 }, outcome });
+  const hist = { reads: [
+    read("15:50", "BALANCED", "D", 717.19, { close: 719.05, movePct: 0.259, dir: "up", hit: null, resolvedAt: 1 }),
+    read("15:58", "BUY", "C", 717.96, { close: 719.05, movePct: 0.152, dir: "up", hit: true, resolvedAt: 1 }) ] };
+  const fri = { at: 1797542000000, c: { SPY: [688.57, 696.15, 719.14], "SPY:t": 1797517800000 } }; // Thursday's sweep: last bar 2026-12-17
+  const off = officialCloseFor("2026-12-17", fri, 716.803); assert.deepEqual(off, { close: 719.14, src: "daily" }, "Friday 09:30: Thursday's bar is the official close, not the adjusted quote");
+  assert.equal(settleCloseReads(hist, off.close, "2026-12-17", 100, off.src), 2);
+  const [call, fin] = hist.reads;
+  assert.equal(fin.outcome.close, 719.14); assert.equal(fin.outcome.hit, true); assert.equal(fin.outcome.src, "daily"); assert.equal(fin.outcome.movePct, 0.164);
+  assert.deepEqual(fin.outcome.provisional, { close: 719.05, movePct: 0.152, dir: "up", hit: true }); assert.equal(call.outcome.hit, null);
+  // the afternoon: the series now ends on Friday's bar, so the quote's 716.803 is the fallback — a 0.33% disagreement is the dividend, the verdict stands
+  assert.equal(settleCloseReads(hist, 716.803, "2026-12-17", 200, "quote"), 0, "a dividend-adjusted quote does not undo a daily-settled read");
+  assert.equal(fin.outcome.close, 719.14); assert.equal(fin.outcome.hit, true); assert.equal(fin.outcome.resettled, undefined);
+  // a quote within cents is the usual 09:30 correction and still applies
+  assert.equal(settleCloseReads(hist, 719.16, "2026-12-17", 300, "quote"), 2);
+  assert.equal(fin.outcome.close, 719.16); assert.equal(fin.outcome.src, "quote"); assert.equal(fin.outcome.resettled, 1); assert.equal(fin.outcome.hit, true);
+  // and the daily figure, when it is back on that session, always wins
+  assert.equal(settleCloseReads(hist, 719.14, "2026-12-17", 400, "daily"), 2); assert.equal(fin.outcome.close, 719.14); assert.equal(fin.outcome.resettled, 2);
+  // without the source tag (reads settled before tonight) the old rule holds: any move of a cent re-judges
+  const old = { reads: [read("15:58", "BUY", "C", 717.96, { close: 719.05, movePct: 0.152, dir: "up", hit: true, official: true, resolvedAt: 1 })] };
+  assert.equal(settleCloseReads(old, 716.803, "2026-12-17", 500), 1); assert.equal(old.reads[0].outcome.src, "quote");
 });

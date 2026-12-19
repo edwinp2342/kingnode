@@ -2,7 +2,9 @@
 // 2026-12-18 (SPY's quarterly ex-dividend date): Yahoo's `chartPreviousClose` was 716.803 — the 12-17 close 719.14 less the dividend — while
 // the daily series (closes.json) and Robinhood's bar carried 719.14. The feed read chartPreviousClose first, so the tape showed SPY +1.37%
 // on a +1.04% day and the 09:30 settle re-judged both 12-17 closing reads against 716.80: the 15:58 BUY C (717.96 → 719.14, a hit) was
-// flipped to a miss. `previousClose` is the raw figure; it wins whenever Yahoo sends it, and both are equal on an ordinary day.
+// flipped to a miss. `previousClose` is read first (the quote's own field; both are equal on an ordinary day) — but the run on this fix
+// still read 716.803 after hours that night, so the settle itself leans on the daily series (test "closing read settle: the daily series'
+// raw close …" in close-read.test.mjs); this file keeps the readers from going back to the chart baseline first.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

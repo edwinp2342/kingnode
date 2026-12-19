@@ -14,7 +14,7 @@ import { fetchChain, fetchBars } from "../api/_lib/data.js";
 import { computeLevels } from "../api/_lib/levels.js";
 import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON, prevCloseOf } from "./market.mjs";
 import { refreshMacro } from "./macro.mjs";
-import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "./close-read.mjs";
+import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, officialCloseFor, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "./close-read.mjs";
 import { detectAnomalies } from "./anomalies.mjs";
 import { refreshHistory } from "./history.mjs";
 import fs from "node:fs";
@@ -292,13 +292,14 @@ async function marketLoop() {
 // previous close — Yahoo's 09:30 figure is off by cents until the afternoon, so a moved `prev` runs the pass again
 function settleAgainstOfficialClose() {
   const q = readJSON("data/quotes.json", null); const spy = (q?.quotes || []).find(x => x.symbol === "SPY"); if (!spy?.regT || !(spy.prev > 0)) return;
-  const chartSession = etNow(new Date(spy.regT)).date; if (CR.settled[chartSession] === spy.prev) return;
-  const prevSession = prevTradingDay(chartSession); const hist = readJSON("data/close-reads.json", null);
-  const n = settleCloseReads(hist, spy.prev, prevSession); CR.settled[chartSession] = spy.prev; if (!n) return;
+  const chartSession = etNow(new Date(spy.regT)).date; const prevSession = prevTradingDay(chartSession);
+  const off = officialCloseFor(prevSession, readJSON("data/closes.json", null), spy.prev); if (!off || CR.settled[chartSession] === off.close) return; // the daily series' raw close while it is on that session, else the quote's prev (dividend-adjusted on an ex-date)
+  const hist = readJSON("data/close-reads.json", null);
+  const n = settleCloseReads(hist, off.close, prevSession, Date.now(), off.src); CR.settled[chartSession] = off.close; if (!n) return;
   hist.at = Date.now(); writeJSON("data/close-reads.json", hist);
   const cur = readJSON("data/close-read.json", null); const same = cur && hist.reads.find(r => r.date === cur.date && r.label === cur.label);
   if (same) writeJSON("data/close-read.json", { ...same, record: hist.record }); else if (cur) writeJSON("data/close-read.json", { ...cur, record: hist.record });
-  console.log(`closing read settled: ${prevSession} × ${n} against the official close ${spy.prev} · record ${hist.record.all.hits}/${hist.record.all.n}`);
+  console.log(`closing read settled: ${prevSession} × ${n} against the official close ${off.close} (${off.src}) · record ${hist.record.all.hits}/${hist.record.all.n}`);
 }
 const CR = { prevQ: null, sweeps: seedSweeps(readJSON("data/close-sweeps.json", null)), done: {}, resolved: {}, settled: {} };
 // a successor that boots in regular hours picks up where the predecessor's sweeps left off: its deltas, and the last sweep as the base of the next one

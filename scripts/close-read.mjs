@@ -21,6 +21,7 @@ export const CLOSE_READ_VERSION = 2;
 export const INDEX_SYMS = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "DJI", "XSP", "VIX9D", "SKEW"]);
 const INDEX_ETFS = ["SPY", "QQQ", "IWM", "DIA"];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+import { etNow } from "./market-clock.mjs";
 const round = (v, d = 2) => v == null || !isFinite(v) ? null : +v.toFixed(d);
 
 // Yahoo's 1-minute series sometimes stamps the day's cumulative volume into a random bar (a 200M-share minute in NVDA): any bar above 20×
@@ -172,13 +173,26 @@ export function resolveCloseRead(read, closePx) {
 // Yahoo reports by the afternoon), so a read already `official` is judged again whenever `prevClose` moves by a cent or more while the chart
 // is still on the session after it; `provisional` stays the 16:03 verdict, `resettled` counts the corrections. Returns how many reads were
 // settled; the record is rebuilt when any were.
-export function settleCloseReads(hist, prevClose, prevSession, now = Date.now()) {
+// The figure to settle against. The quote's previous close is Yahoo's chart baseline, and on an ex-dividend day that baseline is
+// dividend-adjusted (2026-12-18, SPY's quarterly ex-date: 716.803 for the official 12-17 close 719.14 — the 12-17 reads were re-judged
+// against it and the 15:58 BUY C flipped from a hit to a miss; a run reading `previousClose` first still got 716.803 after hours, so
+// neither quote field is safe that day). closes.json's daily series carries the raw close (719.14 that night), swept once a session after
+// the bell, so while its last SPY bar is the session being judged it is the official close (`src: "daily"`); the quote's prev is the
+// fallback once the series has moved on or never arrived (`src: "quote"`). A quote figure may still correct a daily-settled read by cents
+// (the auction print), but a disagreement of 0.1% or more is a dividend, and settleCloseReads leaves the daily verdict alone.
+export function officialCloseFor(prevSession, closes, quotePrev, etDateOf = ts => etNow(new Date(ts)).date) {
+  const t = closes?.c?.["SPY:t"], px = closes?.c?.SPY?.at?.(-1);
+  if (t > 0 && px > 0 && prevSession && etDateOf(t) === prevSession) return { close: +px, src: "daily" };
+  return quotePrev > 0 ? { close: +quotePrev, src: "quote" } : null;
+}
+export function settleCloseReads(hist, prevClose, prevSession, now = Date.now(), src = "quote") {
   if (!hist?.reads?.length || !(prevClose > 0) || !prevSession) return 0;
   let n = 0;
   for (const r of hist.reads) {
     if (r.date !== prevSession || (r.outcome?.official && Math.abs((r.outcome.close ?? 0) - prevClose) < 0.01)) continue;
+    if (r.outcome?.official && r.outcome.src === "daily" && src !== "daily" && Math.abs(r.outcome.close - prevClose) / prevClose >= 0.001) continue; // the daily close stands against a dividend-adjusted quote
     const o = resolveCloseRead(r, prevClose); if (!o) continue;
-    const was = r.outcome; r.outcome = { ...o, official: true, resolvedAt: was?.resolvedAt ?? now, settledAt: now }; // a read the 16:03 pass missed is judged here for the first time
+    const was = r.outcome; r.outcome = { ...o, official: true, src, resolvedAt: was?.resolvedAt ?? now, settledAt: now }; // a read the 16:03 pass missed is judged here for the first time
     if (was?.provisional) r.outcome.provisional = was.provisional; // the 16:03 verdict, kept through every correction
     else if (was && Math.abs((was.close ?? 0) - o.close) >= 0.01) r.outcome.provisional = { close: was.close, movePct: was.movePct, dir: was.dir, hit: was.hit };
     if (was?.official) r.outcome.resettled = (was.resettled || 0) + 1;
