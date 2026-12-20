@@ -6,7 +6,9 @@ most one small improvement from the backlog when everything is clean. Each run a
 ## How a run works
 1. `cd /home/claude/kingnode || git clone https://github.com/edwinp2342/kingnode /home/claude/kingnode`; `git pull --ff-only`; `npm install`.
 2. `npm test` and `python3 test/smoke.py` — both must be green before anything else is touched.
-3. Health, from the data branch (`https://raw.githubusercontent.com/edwinp2342/kingnode/data/…`, add `?x=<timestamp>` to dodge the CDN):
+3. Health, from the data branch (`https://raw.githubusercontent.com/edwinp2342/kingnode/data/…`, add `?x=<timestamp>` to dodge the CDN).
+   `node scripts/health.mjs` runs the checks below as one command (one line per check, `RED` where something is wrong, exit 1;
+   `DATA_DIR=<local copy of the data branch>` reads files instead) — still read the lines, it judges the shape, not the sense of the numbers:
    `index.json` (fresh within the last 10 minutes during market hours, within a few hours otherwise; `status.*` sane),
    the feed workflow (`gh run list --workflow=data.yml --limit 3` — one run in progress, not failing in a loop),
    `close-read.json` (on a trading day: a 15:50/15:58 read exists, flow totals in the billions not trillions, an outcome after 16:03),

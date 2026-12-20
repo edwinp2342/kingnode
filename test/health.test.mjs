@@ -1,0 +1,91 @@
+// Feed health check (scripts/health.mjs): the nightly step-3 checks as one pure function.   `node --test test/health.test.mjs`
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assessHealth, formatHealth, FILES } from "../scripts/health.mjs";
+
+const MIN = 60000, HOUR = 3600e3, DAY = 86400e3;
+// Saturday 2026-12-19 23:58 ET (Sunday 04:58Z): the feed closed, the last session Friday 12-18, the values from the data branch that night
+const NOW = Date.parse("2026-12-20T04:58:00Z");
+const syms = {}; for (const s of ["SPX", "SPY", "QQQ", "NVDA"]) syms[s] = { n: 2512, at: NOW - 3.25 * DAY };
+function files(over = {}) {
+  return {
+    "index.json": { at: NOW - 9 * MIN, cycle: 11, phase: "closed", chainAt: NOW - 726 * HOUR, next: 600000, run: "50573934434",
+      fail: ["cb:COF:http 403", "cb:LSCC:http 403"], fast: { at: NOW - 9 * MIN, n: 77, bars: 77, nFail: 0, r429: 0 },
+      sweep: { at: NOW - 2 * HOUR, ms: 47259, n: 5032, ok: 5032, r429: 0 }, push: { n: 14, lastMs: 3431, slow: 0 }, history: { have: 77, total: 77 } },
+    "close-read.json": { date: "2026-12-18", label: "15:58", side: "BUY", grade: "B", score: 52, factors: { flow: { total: 40668337182 }, market: { total: 147679442704 } },
+      outcome: { close: 727.33, hit: true } },
+    "close-reads.json": { reads: new Array(52), record: { all: { n: 15, hits: 9 }, byGrade: { C: { n: 10, hits: 4 }, B: { n: 3, hits: 3 } } } },
+    "anomalies.json": { date: "2026-11-19", n: 40, counts: { A: 9, B: 31, C: 0 }, items: [...Array(40)].map((_, i) => ({ sym: i < 3 ? "XLP" : "S" + i })) },
+    "hist/index.json": { syms },
+    "macro.json": { at: NOW - 63 * MIN, sources: { calendar: "static · verified 2026-12-02", yields: "ok · 4/4", bls: "ok · cpi", nyfed: "ok · EFFR 4.14% on 2026-12-17" }, data: { cpi: { period: "2026-11" } } },
+    "breadth.json": { at: NOW - 2 * HOUR, day: "2026-12-18", adv: 1828, dec: 890, above50: 39.6 },
+    "scan.json": { at: NOW - 30 * DAY, core: [...Array(77)].map((_, i) => "C" + i), tierB: [...Array(150)].map((_, i) => "T" + i),
+      rows: Object.fromEntries([...[...Array(77)].map((_, i) => "C" + i), ...[...Array(150)].map((_, i) => "T" + i), ...[...Array(110)].map((_, i) => "OLD" + i)].map(k => [k, {}])) },
+    ...over,
+  };
+}
+const byName = rows => Object.fromEntries(rows.map(r => [r.name, r]));
+
+test("health: a clean Saturday night is green on every check, with the Cboe 403s and the chain age as notes", () => {
+  const rows = assessHealth(files(), NOW), h = byName(rows);
+  assert.equal(rows.filter(r => r.ok === false).length, 0, formatHealth(rows));
+  for (const n of ["index", "fast", "sweep", "push", "close-read", "anomalies", "hist", "macro", "breadth", "scan"]) assert.equal(h[n].ok, true, n);
+  assert.equal(h.fail.ok, null); assert.match(h.fail.note, /2 chain 403s/);
+  assert.equal(h.chain.ok, null); assert.match(h.chain.note, /30\.\d d ago/);
+  assert.match(h.index.note, /closed · cycle 11 · wrote 9\.0 min ago \(stale after 15 min/);
+  assert.match(h["close-read"].note, /2026-12-18 15:58 BUY B \+52 · core \$40\.67B · market \$147\.68B · hit \(provisional\)/);
+  assert.match(h.record.note, /52 reads · 9\/15 · C 4\/10 · B 3\/3/);
+  assert.match(h.hist.note, /4 names · 77\/77 · oldest SPX 3\.25 d/);
+  assert.match(h.scan.note, /337 rows · 77 core \+ 150 tier B \+ 110 carried from earlier tier-B lists · at 2026-11-20/);
+  assert.equal(FILES.length, 8);
+  assert.match(formatHealth(rows), /^ok {3}index/);
+});
+
+test("health: a stale loop, a trillion-dollar flow total, an unresolved read after the close, a stale history, a dominated anomaly list and a missing file go red", () => {
+  // the loop stopped writing (the 2026-11-29 outage shape): 50 minutes old on the ten-minute cadence
+  let h = byName(assessHealth(files({ "index.json": { ...files()["index.json"], at: NOW - 50 * MIN, fast: { at: NOW - 50 * MIN, n: 77, bars: 77, nFail: 0 } } }), NOW));
+  assert.equal(h.index.ok, false); assert.match(h.index.note, /wrote 50\.0 min ago/);
+  // flow totals in trillions (the unit bug the manual check looks for)
+  const cr = files()["close-read.json"];
+  h = byName(assessHealth(files({ "close-read.json": { ...cr, factors: { flow: { total: 4.07e13 }, market: { total: 1.5e11 } } } }), NOW));
+  assert.equal(h["close-read"].ok, false); assert.match(h["close-read"].note, /not in billions/);
+  // Friday 16:30 ET: the 15:58 read exists but was never resolved
+  const fri1630 = Date.parse("2026-12-18T21:30:00Z");
+  h = byName(assessHealth(files({ "close-read.json": { ...cr, outcome: undefined } }), fri1630));
+  assert.equal(h["close-read"].ok, false); assert.match(h["close-read"].note, /NOT RESOLVED/);
+  // Friday 15:55 ET: the 15:50 call is not judged yet, and that is fine
+  h = byName(assessHealth(files({ "close-read.json": { ...cr, label: "15:50", kind: "call", outcome: undefined } }), Date.parse("2026-12-18T20:55:00Z")));
+  assert.equal(h["close-read"].ok, true);
+  // a balanced read is never judged, so a missing outcome after the close is not an error
+  h = byName(assessHealth(files({ "close-read.json": { ...cr, side: "BALANCED", grade: "D", score: -14, outcome: undefined } }), fri1630));
+  assert.equal(h["close-read"].ok, true);
+  // Thursday's read still showing on Friday night
+  h = byName(assessHealth(files({ "close-read.json": { ...cr, date: "2026-12-17" } }), NOW));
+  assert.equal(h["close-read"].ok, false); assert.match(h["close-read"].note, /not the 2026-12-18 session's/);
+  // a history name past the weekly refresh
+  h = byName(assessHealth(files({ "hist/index.json": { syms: { ...syms, NVDA: { n: 2512, at: NOW - 7.5 * DAY } } } }), NOW));
+  assert.equal(h.hist.ok, false); assert.match(h.hist.note, /oldest NVDA 7\.50 d/);
+  // one symbol is a third of the anomaly list
+  h = byName(assessHealth(files({ "anomalies.json": { date: "2026-11-19", items: [...Array(30)].map((_, i) => ({ sym: i < 12 ? "XLP" : "S" + i })) } }), NOW));
+  assert.equal(h.anomalies.ok, false); assert.match(h.anomalies.note, /top XLP ×12 · one symbol dominates/);
+  // breadth from the wrong day, macro with a dead source, scan short of the chain list, a file that could not be read
+  h = byName(assessHealth(files({ "breadth.json": { at: NOW, day: "2026-12-17", adv: 1828, dec: 890, above50: 39.6 },
+    "macro.json": { ...files()["macro.json"], sources: { yields: "failed · 0/4" } }, "scan.json": { ...files()["scan.json"], rows: { C0: {} } }, "hist/index.json": null }), NOW));
+  assert.equal(h.breadth.ok, false); assert.equal(h.macro.ok, false); assert.equal(h.scan.ok, false); assert.equal(h.hist.ok, false);
+  assert.match(h.scan.note, /1 rows · 77 core \+ 150 tier B · MISSING C1, C2, C3, C4, C5, C6…/);
+  assert.match(h.hist.note, /missing or unreadable/);
+  assert.match(formatHealth([h.scan]), /^RED {2}scan/);
+});
+
+test("health: on a trading day during the session the loop's one-minute cadence applies and today's read is the one expected", () => {
+  // Friday 2026-12-18 14:00 ET: index written 9 minutes ago is stale at the one-minute cadence (10-minute floor)
+  const fri1400 = Date.parse("2026-12-18T19:00:00Z"), idx = { ...files()["index.json"], at: fri1400 - 9.5 * MIN, next: 60000, phase: "regular", fast: { at: fri1400 - 9.5 * MIN, n: 77, bars: 77, nFail: 0 } };
+  let h = byName(assessHealth(files({ "index.json": idx, "close-read.json": { ...files()["close-read.json"], date: "2026-12-17" }, "breadth.json": { ...files()["breadth.json"], day: "2026-12-18" } }), fri1400));
+  assert.equal(h.index.ok, true, "9.5 minutes is under the 10-minute floor");
+  assert.equal(h["close-read"].ok, false, "Thursday's read is not Friday's session's");
+  h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400 - 11 * MIN, fast: { at: fri1400 - 11 * MIN, n: 77 } } }), fri1400));
+  assert.equal(h.index.ok, false, "11 minutes at the one-minute cadence is a dead loop");
+  // a fast tick with failures or rate limits is red on its own line
+  h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400, fast: { at: fri1400, n: 77, bars: 75, nFail: 2, r429: 3 } } }), fri1400));
+  assert.equal(h.fast.ok, false); assert.match(h.fast.note, /75\/77 bars · 2 fails · 3× 429/);
+});
