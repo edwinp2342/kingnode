@@ -58,6 +58,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-20 — scheduled run 38
+- Checked: 92 tests and smoke green before changes (no commits or issues from Edwin since run 37). Saturday night, feed in the closed phase:
+  loop in progress on `9ca13ca` (run 50573934434, the 5.5-hour handoff dispatched 22:07 ET Saturday, cycle 11, index.json 9 min old at 00:10 ET on
+  the 10-minute cadence; fast 77/77 with 0 fails, sweep 5032/5032 at 22:02 ET, 0 429s, symbols 11450/5032 optionable with 248 new, macro hourly ok,
+  push 3.4 s; `fail` is the tier-B dozen `cb:*:http 403`, and the periodic full retry's 89 on the next cycle). The schedule fired Saturday 17:14
+  and 20:07 ET (success) — no false restart. close-read.json is Friday 12-18's 15:58 final (BUY B +52, $40.67B core / $147.68B market, SPY
+  726.61 → 727.33 at 16:03, `hit: true`, still provisional — the official-close settle is Monday's 09:30, run 37's check item stays open).
+  close-reads.json 52 reads, record 9/15 (C 4/10, B 3/3, D 2/2); the 12-17 pair unchanged since run 37's repair (`close` 719.14, `src: daily`,
+  `resettled: 6`) — Saturday's boot and sweep did not re-judge them. breadth `day: 2026-12-18` (1828 up / 890 down, 39.6% above the 50-day).
+  anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest 3.25 days (bars through 12-16). macro (EFFR 4.14% on 12-17, yields 4/4
+  with 10y 4.979, BLS November unchanged, cpi 2026-11; next rows GDP/PCE 12-23, the 12-24 half day, 12-25 closed) ok. scan 337 rows, `at` 11-19
+  (frozen); chainAt 726.8 h old — the Cboe outage's thirty-first calendar day, no decision on the Backlog proposal yet. Rendered app.html
+  headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all 22 tabs, no page errors,
+  `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] / Infinity — clean; the Data status card
+  reads "closed · wrote 3m ago · push 3.4s", Closing read "2026-12-18 · 15:58 BUY B ✓ (provisional) · Fri 3:58 PM" (the v79 mark on live data).
+- Found 0 bugs. Improvement (the night's one): the step-3 checks were a by-hand script every night, so **scripts/health.mjs** now runs them as one
+  command — `node scripts/health.mjs` reads the eight files from the data branch (`DATA_DIR=` for a local copy), prints one line per check
+  (index freshness at the loop's own cadence via watchdog.mjs, fast tick, sweep, push, the fail list with the Cboe 403s counted apart, chain age,
+  the last session's closing read — the right session, flow totals in billions, resolved once 16:03 has passed unless BALANCED — the record,
+  anomalies with a dominating-symbol test, hist coverage and age under 7 days, macro sources and the CPI period, breadth's day, scan coverage of
+  every core and tier-B name) and exits 1 on a RED line. `assessHealth()` is pure; test/health.test.mjs has three tests built from tonight's
+  real values (clean night; stale loop, trillion-dollar flow, unresolved read, stale hist, dominated anomalies, missing file; the in-session
+  cadence). Seen while writing it: scan.json's 337 rows are 77 core + 150 tier B + 110 names carried from earlier tier-B lists (the rows
+  outlive the list they were picked under) — not a bug, the check counts coverage rather than an exact total; the earlier entries' "337 rows
+  (77 core + 150 tier B)" was loose. Step 3 above now points at the script; README count 95. Commit d32b9e4.
+- State: 95 tests green, smoke clean; app.html unchanged (v79 stays; no artifact publish); health.mjs is not used by snapshot.mjs, so the loop
+  was left running. Nothing else taken from the Backlog (the Cboe headers, the ex-dividend quote convention and the Lab names still need Edwin,
+  FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the daily-source settle on a live 09:30 (Monday: the 12-18 reads should go `official: true`
+  against closes.json's 727.39 with `src: "daily"`, and Monday's sweep after the close must not undo it — check Monday night); the running
+  run's boot log (not served while in progress); `HIST_SYMBOLS` on a real run (still unset); health.mjs against a trading-day data branch
+  (only the test's fixtures cover the in-session shape so far — Monday night's run should compare its lines with the by-hand numbers once).
+
 ### 2026-12-19 — scheduled run 37
 - Checked: 89 tests and smoke green before changes (no commits or issues from Edwin since run 36). Feed loop in progress on `85c0ad5` (run
   50440767852, the 5.5-hour handoff dispatched 23:00 ET Friday, cycle 6, closed phase, index.json 7 min old at 00:10 ET on the 10-minute
