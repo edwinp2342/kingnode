@@ -1,7 +1,7 @@
 // Feed health check (scripts/health.mjs): the nightly step-3 checks as one pure function.   `node --test test/health.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessHealth, formatHealth, FILES } from "../scripts/health.mjs";
+import { assessHealth, assessRuns, formatHealth, FILES } from "../scripts/health.mjs";
 
 const MIN = 60000, HOUR = 3600e3, DAY = 86400e3;
 // Saturday 2026-12-19 23:58 ET (Sunday 04:58Z): the feed closed, the last session Friday 12-18, the values from the data branch that night
@@ -88,4 +88,37 @@ test("health: on a trading day during the session the loop's one-minute cadence 
   // a fast tick with failures or rate limits is red on its own line
   h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400, fast: { at: fri1400, n: 77, bars: 75, nFail: 2, r429: 3 } } }), fri1400));
   assert.equal(h.fast.ok, false); assert.match(h.fast.note, /75\/77 bars · 2 fails · 3× 429/);
+});
+
+test("health: the feed workflow — one loop in progress is green, none is red, two failures in the last three loops are red, a failed watchdog tick and a successor not yet in index.json are noted", () => {
+  // tonight's list, 2026-12-21 00:15 ET: the live loop 50707189606, two handoffs (cancelled), one loop that ran out its 5.5 hours (success), hourly ticks
+  const NOW2 = Date.parse("2026-12-21T05:15:00Z");
+  const run = (id, event, status, conclusion, h) => ({ databaseId: id, event, status, conclusion, createdAt: new Date(NOW2 - h * HOUR).toISOString() });
+  const tonight = [run(50712967387, "schedule", "completed", "success", 3), run(50707189606, "workflow_dispatch", "in_progress", "", 3.85),
+    run(50688817125, "schedule", "completed", "success", 6.7), run(50669600414, "workflow_dispatch", "completed", "cancelled", 9.8),
+    run(50634607759, "workflow_dispatch", "completed", "success", 15.2), run(50602533803, "workflow_dispatch", "completed", "cancelled", 20.7)];
+  const idx = { run: "50707189606" };
+  let h = byName(assessRuns(tonight, idx, NOW2));
+  assert.equal(h.runs.ok, true); assert.match(h.runs.note, /50707189606 in_progress \(dispatched 3\.9 h ago\)/); assert.match(h.runs.note, /last loops cancelled, success, cancelled/);
+  assert.doesNotMatch(h.runs.note, /names|failure|two loops/);
+  assert.equal(h.watchdog.ok, true); assert.match(h.watchdog.note, /3\.0 h ago · success/);
+  // the runner was lost (11-30): no loop in progress, the last loop ended in failure — red, with the one failure noted
+  const lost = tonight.map(r => r.databaseId === 50707189606 ? { ...r, status: "completed", conclusion: "failure" } : r);
+  h = byName(assessRuns(lost, idx, NOW2));
+  assert.equal(h.runs.ok, false); assert.match(h.runs.note, /^NO LOOP RUNNING/); assert.match(h.runs.note, /1 of the last 3 loops ended in failure \(50707189606\)/);
+  // failing in a loop: a fresh dispatch is up but the two before it crashed
+  const looping = [run(1, "workflow_dispatch", "in_progress", "", 0.1), run(2, "workflow_dispatch", "completed", "failure", 0.3), run(3, "workflow_dispatch", "completed", "failure", 0.5), run(4, "workflow_dispatch", "completed", "cancelled", 5)];
+  h = byName(assessRuns(looping, { run: "1" }, NOW2));
+  assert.equal(h.runs.ok, false); assert.match(h.runs.note, /2 of the last 3 loops ended in failure \(2, 3\)/);
+  // a handoff caught mid-flight: the successor is live, index.json still names the predecessor — green, noted, two loops noted
+  const handoff = [run(9, "workflow_dispatch", "queued", "", 0.01), run(50707189606, "workflow_dispatch", "in_progress", "", 5.5), run(50712967387, "schedule", "completed", "failure", 3)];
+  h = byName(assessRuns(handoff, idx, NOW2));
+  assert.equal(h.runs.ok, true); assert.match(h.runs.note, /two loops at once/); assert.doesNotMatch(h.runs.note, /names 50707189606/);
+  h = byName(assessRuns([run(9, "workflow_dispatch", "in_progress", "", 0.01), run(50712967387, "schedule", "completed", "failure", 3)], idx, NOW2));
+  assert.equal(h.runs.ok, true); assert.match(h.runs.note, /index\.json names 50707189606, not a live run/);
+  assert.equal(h.watchdog.ok, false); assert.match(h.watchdog.note, /failure/);
+  // gh unavailable: a note, nothing judged, no watchdog row
+  const rows = assessRuns(null, idx, NOW2);
+  assert.equal(rows.length, 1); assert.equal(rows[0].ok, null); assert.match(rows[0].note, /not checked/);
+  assert.match(formatHealth(rows), /^     runs {8}feed workflow not checked/);
 });

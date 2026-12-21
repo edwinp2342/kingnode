@@ -7,8 +7,9 @@ most one small improvement from the backlog when everything is clean. Each run a
 1. `cd /home/claude/kingnode || git clone https://github.com/edwinp2342/kingnode /home/claude/kingnode`; `git pull --ff-only`; `npm install`.
 2. `npm test` and `python3 test/smoke.py` — both must be green before anything else is touched.
 3. Health, from the data branch (`https://raw.githubusercontent.com/edwinp2342/kingnode/data/…`, add `?x=<timestamp>` to dodge the CDN).
-   `node scripts/health.mjs` runs the checks below as one command (one line per check, `RED` where something is wrong, exit 1;
-   `DATA_DIR=<local copy of the data branch>` reads files instead) — still read the lines, it judges the shape, not the sense of the numbers:
+   `node scripts/health.mjs` runs the checks below as one command, the feed workflow included (one line per check, `RED` where something
+   is wrong, exit 1; `DATA_DIR=<local copy of the data branch>` reads files instead, `NO_RUNS=1` skips `gh run list`) — still read the
+   lines, it judges the shape, not the sense of the numbers:
    `index.json` (fresh within the last 10 minutes during market hours, within a few hours otherwise; `status.*` sane),
    the feed workflow (`gh run list --workflow=data.yml --limit 3` — one run in progress, not failing in a loop),
    `close-read.json` (on a trading day: a 15:50/15:58 read exists, flow totals in the billions not trillions, an outcome after 16:03),
@@ -57,6 +58,38 @@ most one small improvement from the backlog when everything is clean. Each run a
   app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-21 — scheduled run 39
+- Checked: 95 tests and smoke green before changes (no commits or issues from Edwin since run 38). Sunday night, feed in the overnight phase:
+  loop in progress on `0d51f8b` (run 50707189606, the 5.5-hour handoff dispatched 20:23 ET Sunday, cycle 181, index.json 0.7 min old at 00:10 ET;
+  fast 77/77 with 0 fails, sweep 5032/5032 in 39 s, 0 429s, macro hourly ok, push 4.3 s; `fail` is the tier-B dozen `cb:*:http 403`). The
+  schedule fired Sunday 13:31, 17:30 and 21:15 ET (success) — no false restart. close-read.json is still Friday 12-18's 15:58 final (BUY B +52,
+  $40.67B core / $147.68B market, SPY 726.61 → 727.33 at 16:03, `hit: true`, provisional — the official-close settle is this morning's 09:30,
+  run 37's check item stays open for tonight). close-reads.json 52 reads, record 9/15 (C 4/10, B 3/3, D 2/2); the 12-17 pair unchanged since run
+  37's repair (`close` 719.14, `src: daily`, `resettled: 6`). breadth `day: 2026-12-18` (1828 up / 890 down, 39.6% above the 50-day).
+  anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest 4.25 days (bars through 12-16; the weekly refresh is Wednesday's).
+  macro (EFFR 4.14% on 12-17, yields 4/4, BLS November unchanged, cpi 2026-11; next rows GDP/PCE 12-23, the 12-24 half day, 12-25 closed) ok.
+  scan 337 rows, `at` 11-19 (frozen); chainAt 31.3 d old — the Cboe outage's thirty-second calendar day, no decision on the Backlog proposal yet.
+  `node scripts/health.mjs` (run 38's script, its first real night) agreed with the by-hand numbers line for line, exit 0. Rendered app.html
+  headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all 22 tabs, no page errors,
+  `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] / Infinity — clean; the Data status card
+  reads "overnight · wrote 1m ago · push 4.1s", Closing read "2026-12-18 · 15:58 BUY B ✓ (provisional) · Fri 3:58 PM".
+- Found 0 bugs. Improvement (the night's one, seen while checking): step 3's feed-workflow check (`gh run list --workflow=data.yml`) was the
+  one line health.mjs still left to the hand. **`assessRuns()`** in scripts/health.mjs reads the workflow's last eight runs (`gh run list
+  --json databaseId,status,conclusion,event,createdAt`; `NO_RUNS=1` skips it, an unavailable `gh` is a note, not a failure) and adds two lines:
+  `runs` — one `workflow_dispatch` loop in progress or queued (none is RED "NO LOOP RUNNING", the 11-30 shape), two or more `failure`s among
+  the last three completed loops is RED (failing in a loop; handoffs end `cancelled` or `success` and are fine), a second live loop and an
+  index.json that names a run other than the live one are notes (a handoff caught mid-flight) — and `watchdog`, the last `schedule` tick's
+  conclusion. Tonight's lines: "runs 50707189606 in_progress (dispatched 3.8 h ago) · last loops cancelled, success, cancelled" and "watchdog
+  last tick 2.9 h ago · success", both green. New test in test/health.test.mjs built from tonight's real list (green; the lost runner; two
+  crashes in a row; the mid-handoff pair; a failed tick; no `gh`). Step 3 above and README updated; README count 96.
+- State: 96 tests green, smoke clean; app.html unchanged (v79 stays; no artifact publish); health.mjs is not used by snapshot.mjs, so the loop
+  was left running. Nothing else taken from the Backlog (the Cboe headers, the ex-dividend quote convention and the Lab names still need Edwin,
+  FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the daily-source settle on a live 09:30 (this morning: the 12-18 reads should go `official:
+  true` against closes.json's 727.39 with `src: "daily"`, and the afternoon sweep must not undo it — check tonight, run 37/38's open item);
+  the running run's boot log (not served while in progress); `HIST_SYMBOLS` on a real run (still unset); health.mjs against a trading-day
+  data branch (tonight is the first chance — compare its lines with the by-hand numbers once).
 
 ### 2026-12-20 — scheduled run 38
 - Checked: 92 tests and smoke green before changes (no commits or issues from Edwin since run 37). Saturday night, feed in the closed phase:

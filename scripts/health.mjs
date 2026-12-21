@@ -1,6 +1,7 @@
 // Feed health check: the nightly maintenance run's step 3 (docs/MAINTENANCE.md) as one command, so the checks are the same every night
 // and anyone can run them by hand.   `node scripts/health.mjs` reads the data branch over raw.githubusercontent (DATA_DIR=<local copy>
-// reads files instead); it prints one line per check and exits 1 when something is red. `assessHealth()` is pure and tested.
+// reads files instead) and the feed workflow through `gh run list` (NO_RUNS=1 skips it); it prints one line per check and exits 1 when
+// something is red. `assessHealth()` and `assessRuns()` are pure and tested.
 import { etNow, isTradingDay, sessionDate, sessionCloseMin } from "./market-clock.mjs";
 import { feedAge, feedIsStale } from "./watchdog.mjs";
 
@@ -82,6 +83,26 @@ export function assessHealth(files, now = Date.now()) {
   return out;
 }
 
+// The feed workflow, from `gh run list --workflow=data.yml --json databaseId,status,conclusion,event,createdAt` (newest first): one loop
+// (a `workflow_dispatch` run) in progress — the one index.json names, or a successor whose first write has not landed yet — and the
+// dispatched runs not failing in a loop (a handoff ends `cancelled` or, when the 5.5 hours ran out first, `success`; `failure` means the
+// runner was lost or the code threw). The hourly `schedule` runs are the watchdog: its last tick should have succeeded.
+export function assessRuns(runs, idx, now = Date.now()) {
+  const out = [], check = (name, ok, note) => out.push({ name, ok, note });
+  if (!Array.isArray(runs)) { check("runs", null, "feed workflow not checked (gh run list unavailable)"); return out; }
+  const loops = runs.filter(r => r.event === "workflow_dispatch"), live = loops.filter(r => r.status === "in_progress" || r.status === "queued");
+  const done = loops.filter(r => r.status === "completed"), recent = done.slice(0, 3), failed = recent.filter(r => r.conclusion === "failure");
+  const named = idx?.run ? String(idx.run) : null, liveIds = live.map(r => String(r.databaseId));
+  const since = r => r.createdAt ? ago(Date.parse(r.createdAt), now) : "?";
+  const liveNote = live.length === 0 ? "NO LOOP RUNNING" : live.map(r => `${r.databaseId} ${r.status} (dispatched ${since(r)})`).join(" + ");
+  const nameNote = named && live.length && !liveIds.includes(named) ? ` · index.json names ${named}, not a live run` : "";
+  const failNote = failed.length ? ` · ${failed.length} of the last ${recent.length} loops ended in failure (${failed.map(r => r.databaseId).join(", ")})` : "";
+  check("runs", live.length > 0 && failed.length < 2, `${liveNote}${live.length > 1 ? " · two loops at once (a handoff in progress?)" : ""}${nameNote}${failNote}${recent.length ? ` · last loops ${recent.map(r => r.conclusion || r.status).join(", ")}` : ""}`);
+  const tick = runs.find(r => r.event === "schedule" && r.status === "completed");
+  if (tick) check("watchdog", tick.conclusion === "success", `last tick ${since(tick)} · ${tick.conclusion}`);
+  return out;
+}
+
 export function formatHealth(rows) { return rows.map(r => `${r.ok === true ? "ok  " : r.ok === false ? "RED " : "    "} ${r.name.padEnd(11)} ${r.note}`).join("\n"); }
 
 if (process.argv[1] && /health\.mjs$/.test(process.argv[1])) {
@@ -95,6 +116,14 @@ if (process.argv[1] && /health\.mjs$/.test(process.argv[1])) {
     } catch { files[f] = null; }
   }
   const rows = assessHealth(files);
+  if (!process.env.NO_RUNS) {
+    let runs = null;
+    try {
+      const { execFileSync } = await import("node:child_process");
+      runs = JSON.parse(execFileSync("gh", ["run", "list", "--workflow=data.yml", "--limit", "8", "--json", "databaseId,status,conclusion,event,createdAt"], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "ignore"] }));
+    } catch { runs = null; }
+    rows.push(...assessRuns(runs, files["index.json"]));
+  }
   console.log(formatHealth(rows));
   process.exit(rows.some(r => r.ok === false) ? 1 : 0);
 }
