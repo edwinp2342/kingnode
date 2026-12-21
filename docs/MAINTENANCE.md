@@ -82,7 +82,7 @@ most one small improvement from the backlog when everything is clean. Each run a
   index.json that names a run other than the live one are notes (a handoff caught mid-flight) — and `watchdog`, the last `schedule` tick's
   conclusion. Tonight's lines: "runs 50707189606 in_progress (dispatched 3.8 h ago) · last loops cancelled, success, cancelled" and "watchdog
   last tick 2.9 h ago · success", both green. New test in test/health.test.mjs built from tonight's real list (green; the lost runner; two
-  crashes in a row; the mid-handoff pair; a failed tick; no `gh`). Step 3 above and README updated; README count 96.
+  crashes in a row; the mid-handoff pair; a failed tick; no `gh`). Step 3 above and README updated; README count 96. Commit 321853f.
 - State: 96 tests green, smoke clean; app.html unchanged (v79 stays; no artifact publish); health.mjs is not used by snapshot.mjs, so the loop
   was left running. Nothing else taken from the Backlog (the Cboe headers, the ex-dividend quote convention and the Lab names still need Edwin,
   FRED needs a key, the sector map is a feed night).
