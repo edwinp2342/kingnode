@@ -2,7 +2,7 @@
 // and anyone can run them by hand.   `node scripts/health.mjs` reads the data branch over raw.githubusercontent (DATA_DIR=<local copy>
 // reads files instead) and the feed workflow through `gh run list` (NO_RUNS=1 skips it); it prints one line per check and exits 1 when
 // something is red. `assessHealth()` and `assessRuns()` are pure and tested.
-import { etNow, isTradingDay, sessionDate, sessionCloseMin } from "./market-clock.mjs";
+import { etNow, isTradingDay, sessionDate, sessionCloseMin, prevTradingDay } from "./market-clock.mjs";
 import { feedAge, feedIsStale } from "./watchdog.mjs";
 
 export const FILES = ["index.json", "close-read.json", "close-reads.json", "anomalies.json", "hist/index.json", "macro.json", "breadth.json", "scan.json"];
@@ -31,15 +31,18 @@ export function assessHealth(files, now = Date.now()) {
     if (fails.length) check("fail", null, `${fails.length} entries${chain403 ? ` · ${chain403} chain 403s (the Cboe block)` : ""}${fails.length > chain403 ? ` · other: ${fails.filter(f => !/^cb?:.*http 403/.test(f)).slice(0, 4).join(", ")}` : ""}`);
     if (idx.chainAt) check("chain", null, `chainAt ${ago(idx.chainAt, now)}`);
   }
-  // close-read.json: the last session's read, in billions, judged once 16:03 ET has passed
+  // close-read.json: the last session's read, in billions, judged once 16:03 ET (13:03 on a half day) has passed. Before the session's
+  // first read lands (15:50, or 12:50 on a half day) the file is still the previous session's, so that is the read expected until then
   const cr = files["close-read.json"];
   if (!cr) check("close-read", false, "close-read.json missing or unreadable");
   else {
-    const fresh = cr.date === session, total = cr.factors?.flow?.total, mkt = cr.factors?.market?.total;
+    const beforeFirstRead = onSession && et.date === session && et.min < closeMin - 10;
+    const expected = beforeFirstRead ? prevTradingDay(session) : session;
+    const fresh = cr.date === expected, total = cr.factors?.flow?.total, mkt = cr.factors?.market?.total;
     const pastResolve = et.date > session || (et.date === session && et.min >= closeMin + 3);
     const judged = !!cr.outcome || cr.side === "BALANCED";
     const ok = fresh && billions(total) && (mkt == null || billions(mkt)) && (!pastResolve || judged || !onSession);
-    check("close-read", ok, `${cr.date} ${cr.label} ${cr.side} ${cr.grade} ${cr.score > 0 ? "+" : ""}${cr.score} · core $${(total / 1e9).toFixed(2)}B · market $${(mkt / 1e9).toFixed(2)}B${fresh ? "" : ` · not the ${session} session's`}${!billions(total) ? " · flow total not in billions" : ""}${cr.outcome ? ` · ${cr.outcome.hit == null ? "unjudged" : cr.outcome.hit ? "hit" : "miss"}${cr.outcome.official ? " (official)" : " (provisional)"}` : pastResolve && !judged ? " · NOT RESOLVED after the close" : ""}`);
+    check("close-read", ok, `${cr.date} ${cr.label} ${cr.side} ${cr.grade} ${cr.score > 0 ? "+" : ""}${cr.score} · core $${(total / 1e9).toFixed(2)}B · market $${(mkt / 1e9).toFixed(2)}B${fresh ? "" : ` · not the ${expected} session's`}${!billions(total) ? " · flow total not in billions" : ""}${cr.outcome ? ` · ${cr.outcome.hit == null ? "unjudged" : cr.outcome.hit ? "hit" : "miss"}${cr.outcome.official ? " (official)" : " (provisional)"}` : pastResolve && !judged ? " · NOT RESOLVED after the close" : ""}`);
   }
   const crs = files["close-reads.json"];
   if (crs?.record?.all) check("record", null, `${crs.reads?.length ?? "?"} reads · ${crs.record.all.hits}/${crs.record.all.n}${Object.entries(crs.record.byGrade || {}).map(([g, r]) => ` · ${g} ${r.hits}/${r.n}`).join("")}`);

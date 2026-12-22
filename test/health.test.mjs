@@ -82,12 +82,42 @@ test("health: on a trading day during the session the loop's one-minute cadence 
   const fri1400 = Date.parse("2026-12-18T19:00:00Z"), idx = { ...files()["index.json"], at: fri1400 - 9.5 * MIN, next: 60000, phase: "regular", fast: { at: fri1400 - 9.5 * MIN, n: 77, bars: 77, nFail: 0 } };
   let h = byName(assessHealth(files({ "index.json": idx, "close-read.json": { ...files()["close-read.json"], date: "2026-12-17" }, "breadth.json": { ...files()["breadth.json"], day: "2026-12-18" } }), fri1400));
   assert.equal(h.index.ok, true, "9.5 minutes is under the 10-minute floor");
-  assert.equal(h["close-read"].ok, false, "Thursday's read is not Friday's session's");
+  assert.equal(h["close-read"].ok, true, "at 14:00 Friday's first read has not landed: Thursday's is the read expected");
+  h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400 }, "close-read.json": { ...files()["close-read.json"], date: "2026-12-16" } }), fri1400));
+  assert.equal(h["close-read"].ok, false, "Wednesday's read is two sessions old"); assert.match(h["close-read"].note, /not the 2026-12-17 session's/);
+  // 15:52: the 15:50 read is owed now, so Thursday's file is red; today's 15:50 read, unresolved, is green until 16:03
+  const fri1552 = Date.parse("2026-12-18T20:52:00Z");
+  h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1552 }, "close-read.json": { ...files()["close-read.json"], date: "2026-12-17" } }), fri1552));
+  assert.equal(h["close-read"].ok, false, "after 15:50 the previous session's read is no longer the one expected");
+  h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1552 }, "close-read.json": { ...files()["close-read.json"], label: "15:50", outcome: undefined } }), fri1552));
+  assert.equal(h["close-read"].ok, true, "today's 15:50 read, not yet judged, is fine before 16:03");
   h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400 - 11 * MIN, fast: { at: fri1400 - 11 * MIN, n: 77 } } }), fri1400));
   assert.equal(h.index.ok, false, "11 minutes at the one-minute cadence is a dead loop");
   // a fast tick with failures or rate limits is red on its own line
   h = byName(assessHealth(files({ "index.json": { ...idx, at: fri1400, fast: { at: fri1400, n: 77, bars: 75, nFail: 2, r429: 3 } } }), fri1400));
   assert.equal(h.fast.ok, false); assert.match(h.fast.note, /75\/77 bars · 2 fails · 3× 429/);
+});
+
+test("health: a 1 PM half day — the reads land at 12:50 / 12:58 and the verdict is owed from 13:03, not 16:03", () => {
+  // Wednesday 2026-12-24 (Christmas Eve, NYSE closes 13:00). Index written a minute ago on the one-minute cadence throughout.
+  const at = h => Date.parse("2026-12-24T" + h + ":00Z"), base = files()["index.json"], idx = t => ({ ...base, at: t - MIN, next: 60000, phase: "regular", fast: { at: t - MIN, n: 77, bars: 77, nFail: 0 } });
+  const read = (date, label, outcome) => ({ ...files()["close-read.json"], date, label, outcome });
+  // 12:30 ET: no read owed yet, Tuesday's is the one expected
+  let t = at("17:30"), h = byName(assessHealth(files({ "index.json": idx(t), "close-read.json": read("2026-12-23", "15:58", { close: 1, hit: true }) }), t));
+  assert.equal(h["close-read"].ok, true, "before 12:50 on a half day Tuesday's read is the one expected");
+  // 12:55 ET: the 12:50 call is owed and not yet judged
+  t = at("17:55"); h = byName(assessHealth(files({ "index.json": idx(t), "close-read.json": read("2026-12-24", "12:50", undefined) }), t));
+  assert.equal(h["close-read"].ok, true, "the 12:50 call, unresolved before 13:03, is green");
+  h = byName(assessHealth(files({ "index.json": idx(t), "close-read.json": read("2026-12-23", "15:58", { close: 1, hit: true }) }), t));
+  assert.equal(h["close-read"].ok, false, "after 12:50 Tuesday's read is stale"); assert.match(h["close-read"].note, /not the 2026-12-24 session's/);
+  // 13:10 ET: the verdict was owed at 13:03 — an unjudged 12:58 read is red, a judged one green
+  t = at("18:10"); h = byName(assessHealth(files({ "index.json": { ...idx(t), phase: "post" }, "close-read.json": read("2026-12-24", "12:58", undefined) }), t));
+  assert.equal(h["close-read"].ok, false, "13:03 has passed on a half day and the read is unjudged");
+  h = byName(assessHealth(files({ "index.json": { ...idx(t), phase: "post" }, "close-read.json": read("2026-12-24", "12:58", { close: 1, hit: false }) }), t));
+  assert.equal(h["close-read"].ok, true); assert.match(h["close-read"].note, /2026-12-24 12:58 .* miss \(provisional\)/);
+  // 15:30 ET on the half day: still the 12:58 read, judged — not 16:03's business
+  t = at("20:30"); h = byName(assessHealth(files({ "index.json": { ...idx(t), phase: "post" }, "close-read.json": read("2026-12-24", "12:58", { close: 1, hit: true }) }), t));
+  assert.equal(h["close-read"].ok, true); assert.match(h["close-read"].note, /hit \(provisional\)/);
 });
 
 test("health: the feed workflow — one loop in progress is green, none is red, two failures in the last three loops are red, a failed watchdog tick and a successor not yet in index.json are noted", () => {
