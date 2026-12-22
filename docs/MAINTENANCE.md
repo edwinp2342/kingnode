@@ -12,7 +12,8 @@ most one small improvement from the backlog when everything is clean. Each run a
    lines, it judges the shape, not the sense of the numbers:
    `index.json` (fresh within the last 10 minutes during market hours, within a few hours otherwise; `status.*` sane),
    the feed workflow (`gh run list --workflow=data.yml --limit 3` — one run in progress, not failing in a loop),
-   `close-read.json` (on a trading day: a 15:50/15:58 read exists, flow totals in the billions not trillions, an outcome after 16:03),
+   `close-read.json` (on a trading day: a 15:50/15:58 read exists — 12:50/12:58 on a 1 PM half day — flow totals in the billions not trillions,
+   an outcome after 16:03 / 13:03; run by hand before the first read lands, the previous session's read is the one expected),
    `anomalies.json` (counts sane, no single symbol dominating), `hist/index.json` (coverage climbing toward the whole core list,
    no symbol older than 7 days), `macro.json` (readings dated this month or last), `breadth.json`, `scan.json` (rows for the chain list).
 4. Fix what the checks and tests reveal. Small, safe, tested changes only: no architecture rewrites, keep the single-file app,
@@ -58,6 +59,36 @@ most one small improvement from the backlog when everything is clean. Each run a
   app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-22 — scheduled run 40
+- Checked: 96 tests and smoke green before changes (no commits or issues from Edwin since run 39). Monday night, feed in the overnight phase:
+  loop in progress on `9292f87` (run 50973543791, the 5.5-hour handoff dispatched 23:37 ET, cycle 25, index.json 1.0 min old at 00:10 ET;
+  fast 77/77 with 0 fails, sweep 5030/5030 in 69 s, 0 429s, push 3.5 s; `fail` is the tier-B dozen `cb:*:http 403`). Schedule tick 3.7 h ago,
+  success; last loops cancelled ×3 (handoffs). **Run 37's open item is closed:** the 12-18 pair went `official: true` at Monday 09:30
+  (`settledAt` 1797863403199, `close` 727.39, `src: daily`, both `hit: true`, the 727.33 verdict kept as `provisional`) and the afternoon sweep
+  left them alone. Tonight's session: close-read.json 2026-12-21 15:58 BUY C +20 ($22.59B core / $102.71B market, SPY 731.72 → 731.53 at
+  16:03, −0.026% = flat → `hit: false`, provisional; the 15:50 read D −2 BALANCED, `hit: null`) — the official settle is Tuesday's 09:30.
+  close-reads.json 54 reads, record 9/15 (C 4/10, B 3/3, D 2/2; official reads only, unchanged). breadth `day: 2026-12-21` (1635 up / 1084
+  down, 41.5% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 5.25 d (bars through 12-16; the
+  weekly refresh is Wednesday's, inside the 7-day line). macro (EFFR 4.14% on 12-18, yields 4/4, BLS November, cpi 2026-11) ok. scan 337
+  rows, `at` 11-19 (frozen); chainAt 32.3 d old — the Cboe block's thirty-third day, no decision on the Backlog proposal. `node scripts/health.mjs`
+  all green on its first trading-day night, exit 0, its numbers matched the by-hand ones. Rendered app.html headlessly against a shallow
+  clone of tonight's data branch served as `data/` with the CDN unreachable: all 22 tabs, no page errors, `__knErrors` empty, 0 CDN requests,
+  every panel grepped for NaN / undefined / null / [object Object] / Infinity — clean; Data status "overnight · wrote 1m ago · push 3.4s",
+  Closing read "2026-12-21 · 15:58 BUY C ✗ (provisional) · 8h 14m ago". Wednesday 12-24 is a 13:00 half day: market-clock.mjs, snapshot.mjs,
+  close-read.mjs and the app all key on `sessionCloseMin` (reads at 12:50/12:58, verdict from 13:03, "closes 1:00 PM" badge) — ready.
+- Found 0 bugs. Improvement (the night's one, seen while checking): health.mjs's closing-read check called the previous session's read RED
+  any time before 15:50 on a trading day (test 3 asserted it), so by hand mid-session the line was always red; and the check, written after
+  the 11-27 half day, had never been tested on one. Now **the read expected before the session's first read lands (15:50, 12:50 on a half
+  day) is the previous trading day's** (`prevTradingDay`), the note names that date, and test/health.test.mjs has a 12-24 half-day test
+  (12:30 Tuesday's read is fine; 12:55 the 12:50 call unjudged is green and Tuesday's is stale; 13:10 an unjudged 12:58 read is red, a judged
+  one green with "miss (provisional)"; 15:30 still the 12:58 read) plus the 14:00 / 15:52 cases on the Friday. health.mjs is not used by
+  snapshot.mjs, so the loop was left running. README count 97, step 3 above updated. Commit 61731e3.
+- State: 97 tests green, smoke clean; app.html unchanged (v79 stays; no artifact publish). Nothing else taken from the Backlog (the Cboe
+  headers, the ex-dividend quote convention and the Lab names still need Edwin, FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the 12-21 reads' official settle at Tuesday 09:30 (should match 12-18's shape: `official:
+  true`, `src: daily`, closes.json's close); the running run's boot log; `HIST_SYMBOLS` on a real run (still unset); the half day itself on
+  live data — check Wednesday night (Thursday 00:10) that close-read.json carries a 12:58 read judged from 13:03 and the record counted it.
 
 ### 2026-12-21 — scheduled run 39
 - Checked: 95 tests and smoke green before changes (no commits or issues from Edwin since run 38). Sunday night, feed in the overnight phase:
