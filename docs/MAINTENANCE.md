@@ -60,6 +60,42 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-23 — scheduled run 41
+- Checked: 97 tests and smoke green before changes (no commits or issues from Edwin since run 40). Tuesday night, feed in the overnight phase:
+  loop in progress on `eef5223` (run 51225552765, the 5.5-hour handoff dispatched 21:11 ET, cycle 142, index.json 0.4 min old at 00:10 ET;
+  fast 77/77 with 0 fails, sweep 5025/5025 in 45 s, 0 429s, push 4.3 s, 0 slow of 315; `fail` is the tier-B dozen `cb:*:http 403`). Schedule
+  tick 2.7 h ago, success; last loops cancelled ×3 (handoffs). **Run 40's open item is closed:** the 12-21 pair went `official: true` at
+  Tuesday 09:30 (`settledAt` 1797949808675, `close` 731.48, `src: daily`, the 15:58 BUY C stays a miss, −0.033%; the 15:50 BALANCED unjudged)
+  and the afternoon sweep left them alone. Tonight's session: close-read.json 2026-12-22 15:58 BUY A +60 ($21.89B core / $86.68B market, SPY
+  728.77 → 728.57 at 16:03, −0.028% = flat → `hit: false`, provisional — the first A-grade read; the 15:50 call BUY B +42, 727.90 → 728.57,
+  `hit: true`). close-reads.json 56 reads, record 10/16 (C 4/10, B 4/4, D 2/2 — the 12-22 B counted). breadth `day: 2026-12-22` (1282 up /
+  1425 down, 41.5% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 6.25 d (the weekly refresh
+  is Wednesday ~17:50 ET — inside the 7-day line tonight, and Thursday night's check expects it refreshed). macro (EFFR 4.14% on 12-21, yields
+  4/4, BLS November, cpi 2026-11) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 33.3 d old — the Cboe block's thirty-fourth day, no decision
+  on the Backlog proposal. `node scripts/health.mjs` all green, exit 0, matched the by-hand numbers. Simulated its closing-read line with
+  tonight's files at Wed 12:30, Thu 00:10, Fri 00:10 and Sat 00:10 ET: it expects the 12-23 read at Wednesday noon and 12-24's on the three
+  nights after (12-25 skipped as a holiday) — correct. (Note: 12-24 is a Thursday, 12-25 a Friday; run 40's entry called the half day
+  "Wednesday".) Rendered app.html headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable: all
+  tabs, no page errors, `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] / Infinity —
+  clean; Data status "overnight · wrote 1m ago · push 4.7s", Closing read "2026-12-22 · 15:58 BUY A ✗ (provisional) · 8h 13m ago".
+- **Found 1 bug (app, cosmetic + a stray alert).** The Calendar tab listed Dec 24 twice ("Christmas Eve — 1:00 PM close" and "Christmas Eve —
+  markets close 1:00 PM") and Dec 25 twice — `autoEvents()` pushed the built-in `MACRO_CAL` rows and then every `HOLIDAY_NAMES` row with no
+  dedupe (Thanksgiving had the same pair on 11-26), so the events rail and Ava's calendar context carried both; and the static copy had no
+  `holiday` flag, so `checkEventAlerts()` would ring "Christmas — markets closed at the open ET" from 09:00 on a day the market is shut.
+- Changed: the `HOLIDAY_NAMES` row now replaces a built-in or feed row on its date that says the market closes (`/markets? clos(e|ed)|1:00 PM
+  close/`); a half day keeps `time: "13:00"` and no `holiday` flag, so the 30-minute heads-up before the 1 PM close still fires; a full closure
+  is flagged and silent. New test/calendar-holidays.test.mjs (every HOLIDAY_NAMES date has one closure row with its wording; Christmas Eve
+  13:00 / unflagged / impact 1, Christmas flagged / impact 2; a feed release announcing the same closure is the duplicate too, an ordinary
+  release on the half day stays; fails on v79). App v80 (KN_VERSION, sw.js CACHE, index.html). README count 98. Commit b3e894a.
+- State: 98 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact updated (version 51, the live
+  page was the v79 app.html inside the publisher's wrapper; capabilities carried forward; the 94 bundled snapshot files left in place). Nothing
+  taken from the Backlog (the Cboe headers, the ex-dividend quote convention and the Lab names still need Edwin, FRED needs a key, the sector
+  map is a feed night).
+- Not verified: github.io (unreachable from here); the 12-22 reads' official settle at Wednesday 09:30 (expect `src: daily` against
+  closes.json's close); the half day on live data — Thursday night (Friday 00:10) check close-read.json carries a 12-24 12:58 read judged from
+  13:03, the record counted the 12:50 call, and hist/index.json refreshed Wednesday; the 12:30 "Event in 30 min" alert before the 1 PM close
+  on a live browser; `HIST_SYMBOLS` on a real run (still unset); the running run's boot log.
+
 ### 2026-12-22 — scheduled run 40
 - Checked: 96 tests and smoke green before changes (no commits or issues from Edwin since run 39). Monday night, feed in the overnight phase:
   loop in progress on `9292f87` (run 50973543791, the 5.5-hour handoff dispatched 23:37 ET, cycle 25, index.json 1.0 min old at 00:10 ET;
