@@ -681,7 +681,7 @@ window.KNLab = { LAB_VERSION, mean, stdev, median, quantile, round, mulberry32, 
 <script>
 (() => {
 "use strict";
-const KN_VERSION = "v79 beta";
+const KN_VERSION = "v80 beta";
 // the last few page errors, for the Diagnostics report in Data health (what a beta tester pastes back)
 window.__knErrors = []; window.addEventListener("error", e => { window.__knErrors.push({ at: new Date().toISOString(), msg: String(e.message || "").slice(0, 160), where: `${String(e.filename || "").slice(-30)}:${e.lineno || 0}` }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
 window.addEventListener("unhandledrejection", e => { const r = e.reason; window.__knErrors.push({ at: new Date().toISOString(), msg: "unhandled: " + String(r?.code ? r.code + " " + (r.message || "") : r?.message || r).slice(0, 160) }); if (window.__knErrors.length > 20) window.__knErrors.shift(); });
@@ -1989,7 +1989,10 @@ function labLastForAva(){ if (LABS.result) return { kind:"backtest", ...labSumma
 function autoEvents(){ const out = []; const now = new Date();
   MACRO_CAL.forEach(e => out.push({...e, auto:true}));
   for (const r of (MAC.d?.releases || [])){ if (!r?.date || !r.name) continue; const t = macroTopic(r.name); const k = r.name.toLowerCase().replace(/[^a-z]/g,"").slice(0,10); if (out.some(e => e.date === r.date && ((t && macroTopic(e.name) === t) || e.name.toLowerCase().replace(/[^a-z]/g,"").slice(0,10) === k))) continue; out.push({...r, auto:true, feed:true}); } // the feed's calendar (FRED when a key is set) adds what the built-in list lacks
-  Object.entries(HOLIDAY_NAMES).forEach(([date, name]) => out.push({date, time:"", name, impact: NYSE_HOLIDAYS.has(date) ? 2 : 1, auto:true, holiday:true}));
+  // one row per exchange holiday: the HOLIDAY_NAMES row replaces a built-in or feed row on its date that says the market closes (before 2026-12-23
+  // Christmas Eve and Christmas were listed twice, and the static copy had no `holiday` flag, so checkEventAlerts rang "at the open" on a closed day);
+  // a half day keeps 13:00 and no flag, so the 30-minute heads-up before the 1 PM close still fires
+  Object.entries(HOLIDAY_NAMES).forEach(([date, name]) => { const half = NYSE_HALF_DAYS.has(date); const dup = out.findIndex(e => e.date === date && /\bmarkets? clos(e|ed)\b|\b1:00 PM close\b/i.test(e.name)); if (dup >= 0) out.splice(dup, 1); out.push({date, time: half ? "13:00" : "", name, impact: NYSE_HOLIDAYS.has(date) ? 2 : 1, auto:true, holiday: !half}); });
   [...new Set([...FOMC_DATES, ...(MAC.d?.fomc || [])])].forEach(d => { if (!out.some(e => e.date === d && /fomc/i.test(e.name))) out.push({name:"FOMC decision", date:d, time:"14:00", impact:3, auto:true}); }); for (let m = 0; m < 3; m++){ const y = now.getFullYear(), mo = now.getMonth()+m; const d1 = new Date(y, mo, 1); const firstFri = new Date(y, mo, 1 + ((5 - d1.getDay() + 7) % 7)); const thirdFri = new Date(firstFri); thirdFri.setDate(firstFri.getDate()+14); const fd = firstFri.toISOString().slice(0,10), td = thirdFri.toISOString().slice(0,10); if (!out.some(e => e.date === fd && /jobs/i.test(e.name))) out.push({name:"Jobs report (NFP)", date:fd, time:"08:30", impact:3, auto:true}); if (!out.some(e => e.date === td && /opex/i.test(e.name))) out.push({name:"Monthly opex", date:td, time:"16:00", impact:2, auto:true}); } return out; }
 // Earnings for a ticker from the calendar (built-in list + your own events): the first event within `withinDays` whose name carries the symbol as a word and says earnings/ER/reports
 function earningsFor(sym, withinDays = 21){ const today = new Date(); today.setHours(0,0,0,0); const re = new RegExp(`(^|[^A-Z.])${sym.replace(".","\\.")}([^A-Z.]|$)`);
