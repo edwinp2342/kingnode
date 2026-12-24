@@ -52,6 +52,14 @@ most one small improvement from the backlog when everything is clean. Each run a
   Edwin's call, not a nightly run's. The alternative stays a provider switch via `DATA_PROVIDER` + a Tradier sandbox or Polygon key in the repo's
   Actions secrets (docs/MARKET-DATA.md), no code change. A reply of "send the browser headers" or "switch to Tradier/Polygon" in the nightly
   session, or a note here, settles it.
+- Question for Edwin (2026-12-24): the 15:58 **final** read is judged like the 15:50 call — SPY from the read's print to the 16:03 price,
+  ±0.03% is "flat", and flat is a miss for a BUY or SELL (`resolveCloseRead`, close-read.mjs line 161–163). Five minutes rarely moves SPY
+  0.03%, so the finals on 12-21 (C), 12-22 (A, −0.01% official) and 12-23 (A, +0.023%) all show "✗" in the Data status row and the
+  closing-read card although two of the three went the called way; the record is unaffected (`isCallRead` keeps the finals out of it,
+  and the app's per-kind record at app.html line 1618 counts them separately). Options: (a) a final whose move is flat gets `hit: null`
+  (unjudged, no mark), (b) the final is judged against the next session's open instead of the 16:03 price, (c) leave it — the mark is
+  honest about what the read predicted. (a) is a one-line feed change plus a test; (b) changes what the read means. A reply in the nightly
+  session settles it; nothing changed meanwhile.
 - Suspicious flow per-sector roll-up needs a symbol → sector map the repo does not have (only the halal universe carries sectors). Proposal:
   the feed's weekly `symbols` pass could pull `sector` from Yahoo's quoteSummary (`assetProfile`) for the chain list and write `sectors.json`;
   the card then sums premium by sector. Two nights' work (feed + app), not one. Measured 2026-12-14: the halal universe's 110 names cover 51
@@ -59,6 +67,35 @@ most one small improvement from the backlog when everything is clean. Each run a
   app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-24 — scheduled run 42
+- Checked: 98 tests and smoke green (no commits or issues from Edwin since run 41). Wednesday night, feed in the overnight phase: loop in
+  progress on `a7eb980` (run 51468453013, the 5.5-hour handoff dispatched 18:58 ET, cycle 247, index.json 0.2 min old at 00:10 ET, loopEnd
+  00:29 ET so the next handoff was minutes away; fast 77/77 with 0 fails, sweep 5036/5036 in 45 s, 0 429s, push 3.3 s, 0 slow of 648; `fail`
+  is the tier-B dozen `cb:*:http 403`). Schedule tick 1.8 h ago (22:23 ET), success; last loops cancelled ×3 (handoffs). **Run 41's open item
+  is closed:** the 12-22 pair went `official: true` at Wednesday 09:30 (`settledAt` 1798036214873, `close` 728.70, `src: daily`; the 15:50
+  BUY B stays a hit at +0.11%, the 15:58 BUY A a miss at −0.01% flat, both provisional verdicts kept) and the afternoon sweep left them alone.
+  Tonight's session: close-read.json 2026-12-23 15:58 BUY A +85 ($20.94B core / $68.29B market, 72 names, 24% skew; SPY 734.29 → 734.46 at
+  16:03, +0.023% = flat → `hit: false`, provisional; the 15:50 call BUY B +47, 733.79 → 734.46, `hit: true`). close-reads.json 58 reads,
+  record 11/17 (C 4/10, B 5/5, D 2/2 — the 12-23 B counted; the A finals are not in the record by design, see the Backlog question).
+  breadth `day: 2026-12-23` (1802 up / 928 down, 43.1% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77,
+  **oldest SPX 0.25 d — the Wednesday weekly refresh ran** (bars through 12-23, `remaining: 0`). macro (EFFR 4.14% on 12-22, yields 4/4,
+  BLS November, cpi 2026-11, wrote 5 min ago) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 34.3 d old — the Cboe block's thirty-fifth
+  day, no decision on the Backlog proposal. `node scripts/health.mjs` all green, exit 0, matched the by-hand numbers. Rendered app.html
+  headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable, in America/New_York: all 5 groups
+  and every secondary tab, no page errors, `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object
+  Object] / Infinity — clean; Data status "overnight · wrote 2m ago · push 3.4s", Closing read "2026-12-23 · 15:58 BUY A ✗ (provisional) ·
+  8h 14m ago". Run 41's holiday fix on live data: the events rail lists "GDP … yesterday · Christmas Eve — 1:00 PM close 13:00 ET today ·
+  Christmas — market closed tomorrow", one row each; the Calendar tab shows Christmas Eve once in the grid ("1pm close"), once in "This
+  month, in order" — no duplicate. README's test count (98) current.
+- Found 0 bugs. Nothing taken from the Backlog (every item needs Edwin, a key or a feed night). Noted while checking: the 15:58 finals have
+  been marked "✗" three sessions running on flat 5-minute moves, two of them in the called direction — a semantics question, not a bug, so
+  it is written up as a Backlog question for Edwin rather than changed.
+- State: 98 tests green, smoke clean; app.html and scripts/*.mjs unchanged (v80 stays; no artifact publish, loop left running). Docs only.
+- Not verified: github.io (unreachable from here); the half day on live data — Friday 00:10 check close-read.json carries a 12-24 12:50 call
+  and 12:58 final judged from 13:03 ("closes 1:00 PM" badge, the 12:30 heads-up before the 1 PM close), the record counted the 12:50 call,
+  and the 12-23 pair settled official at Thursday 09:30 (Friday 12-25 is closed, so the 12-24 pair's official settle is Monday 12-28 09:30);
+  the handoff at 00:29 ET tonight; `HIST_SYMBOLS` on a real run (still unset); the running run's boot log.
 
 ### 2026-12-23 — scheduled run 41
 - Checked: 97 tests and smoke green before changes (no commits or issues from Edwin since run 40). Tuesday night, feed in the overnight phase:
