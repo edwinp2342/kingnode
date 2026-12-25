@@ -68,6 +68,42 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-25 — scheduled run 43
+- Checked: 98 tests and smoke green before changes (no commits or issues from Edwin since run 42). Christmas night, market closed Friday, feed in
+  the `closed` phase: loop in progress on `a99a41d` (run 51715029403, the 5.5-hour handoff dispatched 22:11 ET, cycle 87, index.json 9.7 min old
+  at 00:10 ET on the closed-phase 10-minute cadence, loopEnd 03:42 ET; fast 77/77 with 0 fails, sweep 5033/5033 in 37 s, 0 429s, push 4.1 s,
+  0 slow of 193; `fail` is the tier-B dozen `cb:*:http 403`). Schedule tick 5.6 h ago (18:31 ET), success; last loops cancelled ×3 (handoffs).
+  **Run 42's open items are closed:** the half day ran as designed — close-read.json carries the 2026-12-24 12:50 call (SELL D −18, SPY 739.22)
+  and the 12:58 final (SELL C −25, $19.45B core / $50.78B market, 72 names, −6% skew, SPY 739.35) judged from 13:03 (`resolvedAt` = at + 5 min,
+  close 740.21, +0.116% up → both `hit: false`, provisional — a real miss, not a flat one); the record counted the 12:50 call (D 2/3; 60 reads,
+  11/18, C 4/10, B 5/5); and the 12-23 pair settled official at Thursday 09:30 (`settledAt` 1798122603153, `close` 734.44, `src: daily`, the
+  15:50 BUY B a hit, the 15:58 BUY A a flat miss, verdicts kept). breadth `day: 2026-12-24` (2058 up / 660 down, 47.6% above the 50-day).
+  anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 1.25 d (the Wednesday refresh). macro (EFFR 4.14% on 12-23,
+  yields 4/4, BLS November, cpi 2026-11, wrote 57 min ago) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 35.3 d old — the Cboe block's
+  thirty-sixth day, no decision on the Backlog proposal. `node scripts/health.mjs` all green, exit 0, matched the by-hand numbers. Rendered
+  app.html headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable, in America/New_York: all 5
+  groups and every secondary tab, no page errors, `__knErrors` empty, 0 CDN requests (one blocked font stylesheet), every panel grepped for NaN /
+  undefined / null / [object Object] / Infinity — clean; Closing read "2026-12-24 · 12:58 SELL C ✗ (provisional) · 11h 13m ago"; the events rail
+  "Christmas Eve — 1:00 PM close · yesterday · Christmas — market closed · today · New Year's Day — market closed · in 7d", one row each.
+- **Found 1 bug (app, calendar + a stray alert).** The rail went on "Jobs report (NFP) 08:30 ET · in 7d" — a jobs report on New Year's Day.
+  `autoEvents()` pushed "Jobs report (NFP)" on the first Friday of each of the next three months unless a jobs row sat on that exact date, so
+  from Christmas (January entered the three-month window) the rail, the Calendar tab and Ava's context listed 2027-01-01 next to the real
+  2027-01-08 release (BLS moves it when the first Friday is the holiday), and `checkEventAlerts` would have rung for it at 08:00 on a closed
+  day; the date keys also came from `toISOString()`, the previous day east of UTC.
+- Changed: a month that already carries a jobs row (built-in or feed) keeps it; a first Friday that is an exchange holiday gets no guess (the
+  BLS date is irregular then — a Thursday before July 4, the next Friday after New Year's); opex on a third-Friday holiday is the Thursday
+  before; keys are local dates. New test/calendar-nfp.test.mjs (January 2027 has one jobs row, 01-08, nothing but the holiday on 01-01; April
+  2027 past the calendar gets 04-02 / 04-16; nothing on Good Friday 2026; a planted third-Friday holiday moves May 2027's opex to 05-20; fails
+  on v80). App v81 (KN_VERSION, sw.js CACHE, index.html). README count 100. Commit 048335a.
+- State: 100 tests green, smoke clean; scripts/*.mjs unchanged so the loop was left running; preview artifact updated (version 52, the live
+  page was the v80 app.html inside the publisher's wrapper; capabilities carried forward; the 94 bundled snapshot files left in place). Nothing
+  taken from the Backlog (the Cboe headers, the ex-dividend quote convention, the flat-final question and the Lab names still need Edwin, FRED
+  needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the 12-24 pair's official settle — Friday is closed, so expect it Monday 12-28 at 09:30
+  (`src: daily` against closes.json's close), and Saturday / Sunday / Monday nights' close-read line should keep naming the 12-24 session;
+  the handoff at 03:42 ET tonight; `HIST_SYMBOLS` on a real run (still unset); the running run's boot log; the fix on a live browser's
+  Calendar tab (the headless render showed the rail only).
+
 ### 2026-12-24 — scheduled run 42
 - Checked: 98 tests and smoke green (no commits or issues from Edwin since run 41). Wednesday night, feed in the overnight phase: loop in
   progress on `a7eb980` (run 51468453013, the 5.5-hour handoff dispatched 18:58 ET, cycle 247, index.json 0.2 min old at 00:10 ET, loopEnd
