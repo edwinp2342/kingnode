@@ -4,7 +4,9 @@ A scheduled session runs every night at 12:00 AM ET: health checks on the feed a
 most one small improvement from the backlog when everything is clean. Each run appends an entry here (newest first) and pushes.
 
 ## How a run works
-1. `cd /home/claude/kingnode || git clone https://github.com/edwinp2342/kingnode /home/claude/kingnode`; `git pull --ff-only`; `npm install`.
+1. `cd /home/claude/kingnode || git clone https://github.com/edwinp2342/kingnode /home/claude/kingnode`; `git checkout main` (the clone can be left
+   on a detached HEAD — on 2026-12-26 it was, so `git pull --ff-only origin main` moved HEAD but not `main` and the first push was rejected as
+   behind); `git pull --ff-only origin main`; `npm install`.
 2. `npm test` and `python3 test/smoke.py` — both must be green before anything else is touched.
 3. Health, from the data branch (`https://raw.githubusercontent.com/edwinp2342/kingnode/data/…`, add `?x=<timestamp>` to dodge the CDN).
    `node scripts/health.mjs` runs the checks below as one command, the feed workflow included (one line per check, `RED` where something
@@ -67,6 +69,39 @@ most one small improvement from the backlog when everything is clean. Each run a
   app-only roll-up from that map is not worth shipping — the feed-side map is the real first step.
 
 ## Entries
+
+### 2026-12-26 — scheduled run 44
+- Checked: 100 tests and smoke green before changes (no commits or issues from Edwin since run 43). Saturday night after the Christmas holiday,
+  feed in the `closed` phase: loop in progress on `69ad449` (run 51874208081, the 5.5-hour handoff dispatched 19:58 ET Friday, cycle 24,
+  index.json 5.8 min old at 00:10 ET on the closed-phase 10-minute cadence, loopEnd 01:28 ET; fast 77 quotes with 0 fails but **76/77 bars —
+  VIX**, see below; sweep 5033/5033 in 42 s at 19:59 ET, 0 429s, push 3.6 s, 0 slow of 30; `fail` is 89 `c:*:http 403` entries because cycle 24
+  was a chain cycle — the core list's Cboe 403s, the same block). Schedule ticks 19:09 and 14:55 ET, success; last loops cancelled ×3 (handoffs).
+  close-read.json still the 2026-12-24 12:58 SELL C −25 ($19.45B core / $50.78B market, `hit: false` provisional, 740.21 at 13:03) — right for a
+  closed Friday and Saturday; the official settle is owed Monday 12-28 at 09:30 (run 43's note). Record 60 reads, 11/18 (C 4/10, B 5/5, D 2/3).
+  breadth `day: 2026-12-24` (2058 up / 660 down, 47.6% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77,
+  oldest SPX 2.25 d. macro (EFFR 4.14% on 12-23, yields 4/4, BLS November, cpi 2026-11, wrote 5.8 min ago) ok. scan 337 rows, `at` 11-19
+  (frozen); chainAt 36.3 d old — the Cboe block's thirty-seventh day, no decision on the Backlog proposal. `node scripts/health.mjs` all green,
+  exit 0. Rendered app.html headlessly against a shallow clone of tonight's data branch served as `data/` with the CDN unreachable, in
+  America/New_York: all 22 tabs, no page errors, `__knErrors` empty, 0 CDN requests (one blocked font stylesheet), every panel grepped for NaN /
+  undefined / null / [object Object] / Infinity — clean. **Run 43's fix verified on live data:** the events rail reads "Christmas — market closed
+  · yesterday · New Year's Day — market closed · in 6d · JOLTS … in 10d · Trade balance … in 12d · Jobs report — Employment Situation (December)
+  08:30 ET · in 13d" — the 01-08 release, nothing on 01-01. README's test count current.
+- Found 0 bugs. Noted while checking: the fast tick got no 1-minute bars for VIX tonight (`fast.bars` 76 of 77) — Yahoo's 1d chart for ^VIX
+  came back without candles on the closed Saturday while its quote still carried the 12-24 print (14.82, `t` 12-24 12:15 ET), with `prev`
+  equal to the price, so the tape's VIX day change reads 0.00 this weekend instead of 12-24's −0.86; VIX-1m.json on the branch still holds the
+  12-24 session (596 bars). A Yahoo quirk on a holiday weekend, not feed code; Yahoo is unreachable from here so it could not be reproduced.
+  Watch Sunday night: if VIX is still bar-less in the overnight phase, that is worth a look at `liveFetch` (snapshot.mjs line 67).
+- Changed (one improvement): `scripts/health.mjs` names the names a fast tick got no bars for — quotes.json joins the files it reads, and when
+  `fast.bars` is short of `fast.n` the fast line ends "· no bars: VIX" (first six names, a count past that; the count stands alone when
+  quotes.json is unreadable; nothing named when the counts agree; a missing chart stays a note, not a failure). New case in test/health.test.mjs
+  (fails on the old script). README count 101. Commit cf3231b. Step 1 above now says `git checkout main` first: the clone was on a detached
+  HEAD tonight, so `git pull --ff-only origin main` moved HEAD but not `main` and the first push was rejected as behind; `main` was moved to
+  the commit and pushed.
+- State: 101 tests green, smoke clean; app.html and scripts/*.mjs used by snapshot.mjs unchanged (v81 stays; no artifact publish, loop left
+  running). Nothing taken from the Backlog proper (the Cboe headers, the ex-dividend quote convention, the flat-final question and the Lab
+  names still need Edwin, FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the 12-24 pair's official settle (Monday 09:30); the handoff at 01:28 ET tonight; whether
+  VIX's bars come back on Sunday's overnight phase; `HIST_SYMBOLS` on a real run (still unset); the running run's boot log.
 
 ### 2026-12-25 — scheduled run 43
 - Checked: 98 tests and smoke green before changes (no commits or issues from Edwin since run 42). Christmas night, market closed Friday, feed in
