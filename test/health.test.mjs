@@ -37,8 +37,23 @@ test("health: a clean Saturday night is green on every check, with the Cboe 403s
   assert.match(h.record.note, /52 reads · 9\/15 · C 4\/10 · B 3\/3/);
   assert.match(h.hist.note, /4 names · 77\/77 · oldest SPX 3\.25 d/);
   assert.match(h.scan.note, /337 rows · 77 core \+ 150 tier B \+ 110 carried from earlier tier-B lists · at 2026-11-20/);
-  assert.equal(FILES.length, 8);
+  assert.equal(FILES.length, 9);
+  assert.doesNotMatch(h.fast.note, /no bars/, "77/77 names nothing");
   assert.match(formatHealth(rows), /^ok {3}index/);
+});
+
+test("health: a fast tick short of bars names the names without them, from quotes.json", () => {
+  // 2026-12-26 (Saturday after the Christmas holiday): index.json said "76/77 bars" and the night's log had to find out by hand that it was
+  // VIX — Yahoo's 1d chart for ^VIX came back with no candles while its quote still had the 12-24 print
+  const quotes = { phase: "closed", quotes: ["SPX", "SPY", "VIX", "QQQ"].map(symbol => ({ symbol, price: 1 })), bars: { SPX: [[1, 1, 1, 1, 1, 0]], SPY: [[1, 1, 1, 1, 1, 0]], QQQ: [[1, 1, 1, 1, 1, 0]] } };
+  const f = files({ "quotes.json": quotes }); f["index.json"].fast = { at: NOW - 9 * MIN, n: 4, bars: 3, nFail: 0, r429: 0 };
+  const h = byName(assessHealth(f, NOW));
+  assert.equal(h.fast.ok, true, "a missing chart is a note, not a failure (the quote came)");
+  assert.match(h.fast.note, /^3\/4 bars · 0 fails · 0× 429 · no bars: VIX$/);
+  f["quotes.json"] = null; // quotes.json unreadable: the count stands alone
+  assert.match(byName(assessHealth(f, NOW)).fast.note, /^3\/4 bars · 0 fails · 0× 429$/);
+  f["index.json"].fast.bars = 4; f["quotes.json"] = quotes; // the count agrees: nothing to name, whatever quotes.json says
+  assert.match(byName(assessHealth(f, NOW)).fast.note, /^4\/4 bars · 0 fails · 0× 429$/);
 });
 
 test("health: a stale loop, a trillion-dollar flow total, an unresolved read after the close, a stale history, a dominated anomaly list and a missing file go red", () => {

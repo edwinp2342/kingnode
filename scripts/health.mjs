@@ -5,7 +5,7 @@
 import { etNow, isTradingDay, sessionDate, sessionCloseMin, prevTradingDay } from "./market-clock.mjs";
 import { feedAge, feedIsStale } from "./watchdog.mjs";
 
-export const FILES = ["index.json", "close-read.json", "close-reads.json", "anomalies.json", "hist/index.json", "macro.json", "breadth.json", "scan.json"];
+export const FILES = ["index.json", "quotes.json", "close-read.json", "close-reads.json", "anomalies.json", "hist/index.json", "macro.json", "breadth.json", "scan.json"];
 const MIN = 60000, HOUR = 3600e3, DAY = 86400e3;
 const ago = (t, now) => { const m = (now - t) / MIN; return m < 90 ? `${m.toFixed(1)} min ago` : m < 48 * 60 ? `${(m / 60).toFixed(1)} h ago` : `${(m / 1440).toFixed(1)} d ago`; };
 const billions = v => typeof v === "number" && v >= 1e8 && v < 1e12; // flow totals: hundreds of millions to under a trillion
@@ -23,7 +23,9 @@ export function assessHealth(files, now = Date.now()) {
   else {
     const a = feedAge(idx, now), stale = feedIsStale(idx, now);
     check("index", !stale, `${idx.phase || "?"} · cycle ${idx.cycle ?? "?"} · wrote ${ago(a.at, now)} (stale after ${a.staleAfter} min at this cadence) · run ${idx.run || "?"}`);
-    if (idx.fast) check("fast", !(idx.fast.nFail > 0) && !(idx.fast.r429 > 0), `${idx.fast.bars ?? idx.fast.n}/${idx.fast.n} bars · ${idx.fast.nFail || 0} fails · ${idx.fast.r429 || 0}× 429`);
+    if (idx.fast) { // a name without bars is named (quotes.json carries the tick's quotes and the bars it got): Yahoo's 1d chart is empty for an index now and then on a closed day (VIX, 2026-12-26)
+      const q = files["quotes.json"], noBars = idx.fast.bars != null && idx.fast.bars < idx.fast.n && Array.isArray(q?.quotes) ? q.quotes.filter(x => !q.bars?.[x.symbol]).map(x => x.symbol) : [];
+      check("fast", !(idx.fast.nFail > 0) && !(idx.fast.r429 > 0), `${idx.fast.bars ?? idx.fast.n}/${idx.fast.n} bars · ${idx.fast.nFail || 0} fails · ${idx.fast.r429 || 0}× 429${noBars.length ? ` · no bars: ${noBars.slice(0, 6).join(", ")}${noBars.length > 6 ? ` +${noBars.length - 6}` : ""}` : ""}`); }
     if (idx.sweep) check("sweep", idx.sweep.ok === idx.sweep.n && !(idx.sweep.r429 > 0), `${idx.sweep.ok}/${idx.sweep.n} · ${(idx.sweep.ms / 1000).toFixed(0)} s · ${ago(idx.sweep.at, now)}`);
     if (idx.push) check("push", !(idx.push.lastMs > 60000), `${(idx.push.lastMs / 1000).toFixed(1)} s · ${idx.push.slow || 0} slow of ${idx.push.n}`);
     const fails = Array.isArray(idx.fail) ? idx.fail : [];
