@@ -22,6 +22,16 @@ export function readJSON(path, fallback) { try { return JSON.parse(fs.readFileSy
 // own field, but a run on this code still got 716.803 after hours that night, so on an ex-date neither field is the raw close: the daily
 // series (closes.json) is, and the closing-read settle uses it (officialCloseFor in close-read.mjs). Both fields are equal on an ordinary day.
 export function prevCloseOf(meta) { const raw = +meta?.previousClose, chart = +meta?.chartPreviousClose; return raw > 0 ? raw : chart > 0 ? chart : null; }
+// Yahoo's 1d chart for an index can come back without candles on a closed day — ^VIX on the 2026-12-26/27 weekend after the Christmas half
+// day — and its meta then carries chartPreviousClose equal to the last print (the baseline of the empty session ahead, not the close before
+// the print; indices have no previousClose), so the tape read VIX 14.82 / prev 14.82, a 0.00 day instead of 12-24's −0.86. A bar-less quote
+// whose prev equals its price takes the previous close the last candle-bearing fetch of the same print saw (`regT` names the print; after
+// a restart SYM-1m.json's session on disk seeds it). A quote with candles, a different print, or nothing cached keeps Yahoo's number.
+export function barlessPrev(quote, nBars, cached) {
+  if (!quote || nBars > 0 || !(quote.price > 0) || quote.prev !== quote.price) return quote?.prev;
+  if (!(cached?.prev > 0) || !cached.regT || cached.regT !== quote.regT) return quote.prev;
+  return cached.prev;
+}
 // write to a temp file and rename, so a push that lands mid-write never ships half a file
 export function writeJSON(path, obj) { const tmp = path + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(obj)); fs.renameSync(tmp, path); }
 

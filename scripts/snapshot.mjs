@@ -12,7 +12,7 @@
 // GitHub firing the hourly cron — which it skips freely. The cron stays as the restarter if a run ever dies.
 import { fetchChain, fetchBars } from "../api/_lib/data.js";
 import { computeLevels } from "../api/_lib/levels.js";
-import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON, prevCloseOf } from "./market.mjs";
+import { updateSymbols, sweepMarket, sweepCloses, mostActive, computeBreadth, readJSON, writeJSON, prevCloseOf, barlessPrev } from "./market.mjs";
 import { refreshMacro } from "./macro.mjs";
 import { computeCloseRead, resolveCloseRead, sweepDelta, closeReadRecord, settleCloseReads, officialCloseFor, closeReadDue, closeReadDone, isCallRead, seedSweeps } from "./close-read.mjs";
 import { detectAnomalies } from "./anomalies.mjs";
@@ -241,9 +241,12 @@ function writeIndex(patch) { Object.assign(indexState, patch); writeJSON("data/i
 // last candles of its chart move every 20 seconds in regular hours. The bucket carries the quotes plus the last few 1-minute bars per name;
 // the whole session of 1-minute bars goes to SYM-1m.json once a minute (that file rides the CDN's five-minute cache, the bucket bridges it).
 let oneMinAt = 0;
+// the previous close each name's last candle-bearing fetch saw, by print (regT) — a bar-less fetch of the same print takes it (barlessPrev);
+// seeded from SYM-1m.json on the branch after a restart
+const lastPrev = {}; const seedPrev = sym => { const s = readJSON(`data/${sym}-1m.json`, null)?.session; return s?.prevClose > 0 && s.regularTime ? { prev: +s.prevClose, regT: s.regularTime } : {}; };
 async function fastTick(ph) {
   const t0 = Date.now(); const quotes = []; const bars = {}; const fail = []; const full = {}; let r429 = 0;
-  let i = 0; const worker = async () => { while (i < LIVE_SYMS.length) { const sym = LIVE_SYMS[i++]; try { const d = await liveFetch(sym); quotes.push(d.quote); if (d.bars.length) { bars[sym] = d.bars.slice(-LIVE_BARS_KEEP); full[sym] = d; } } catch (e) { if (e.message === "429") r429++; fail.push(`q:${sym}:${e.message}`); } } };
+  let i = 0; const worker = async () => { while (i < LIVE_SYMS.length) { const sym = LIVE_SYMS[i++]; try { const d = await liveFetch(sym); if (d.bars.length) lastPrev[sym] = { prev: d.quote.prev, regT: d.quote.regT }; else d.quote.prev = barlessPrev(d.quote, 0, lastPrev[sym] ??= seedPrev(sym)); quotes.push(d.quote); if (d.bars.length) { bars[sym] = d.bars.slice(-LIVE_BARS_KEEP); full[sym] = d; } } catch (e) { if (e.message === "429") r429++; fail.push(`q:${sym}:${e.message}`); } } };
   await Promise.all(Array.from({ length: Math.min(12, LIVE_SYMS.length) }, worker));
   const spx = quotes.find(q => q.symbol === "SPX"); if (spx) { quotes.push({ ...spx, symbol: "XSP", price: spx.price / 10, prev: spx.prev / 10, last: spx.last / 10, full: spx.full ? spx.full / 10 : null }); if (bars.SPX) bars.XSP = bars.SPX.map(b => [b[0], +(b[1] / 10).toFixed(4), +(b[2] / 10).toFixed(4), +(b[3] / 10).toFixed(4), +(b[4] / 10).toFixed(4), b[5]]); }
   if (quotes.length) { const doc = { at: Date.now(), phase: ph, quotes, bars, barsCols: "t open high low close volume (1-minute, last few)" }; writeJSON("data/quotes.json", doc); liveWrite("q", 20, doc); }
