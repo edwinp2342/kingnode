@@ -70,6 +70,38 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-27 — scheduled run 45
+- Checked: 101 tests and smoke green before changes (no commits or issues from Edwin since run 44). Sunday night, feed in the `closed` phase:
+  loop in progress on `c7b447e` (run 52055062237, the 5.5-hour handoff dispatched 23:11 ET, cycle 5, index.json 6.5 min old at 00:10 ET on
+  the closed-phase 10-minute cadence; fast 77 quotes, 0 fails, 0 429s, **76/77 bars — VIX again**, the health line names it; sweep 5035/5035
+  in 26 s, push 3.5 s, 0 slow of 7; `fail` 12 `cb:*:http 403`, the Cboe block). Schedule ticks 21:38 and 17:49 ET, success; last loops
+  cancelled ×3 (handoffs). close-read.json still the 2026-12-24 12:58 SELL C −25 ($19.45B core / $50.78B market, `hit: false` provisional,
+  740.21 at 13:03) — right for the weekend; the official settle is owed Monday 12-28 at 09:30. Record 60 reads, 11/18 (C 4/10, B 5/5, D 2/3).
+  breadth `day: 2026-12-24` (2059 up / 660 down, 47.6% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77,
+  oldest SPX 3.25 d. macro (EFFR 4.14% on 12-23, yields 4/4, BLS November, cpi 2026-11, wrote 57 min ago) ok. scan 337 rows, `at` 11-19
+  (frozen); chainAt 37.3 d old — the Cboe block's thirty-eighth day, no decision on the Backlog proposal. `node scripts/health.mjs` all green,
+  exit 0.
+- **Found 1 bug (feed, the tape's VIX day change), the one run 44 said to watch.** quotes.json on the branch: VIX `price 14.82, prev 14.82,
+  t/regT 12-24 12:15 ET` — a 0.00 day all weekend — while VIX-1m.json's `session` for the same print (`regularTime` 1798136100000) still
+  carried `prevClose 15.68` (12-23's close; hist/VIX.json agrees). So Yahoo's 1d chart for ^VIX came back without candles on the closed
+  weekend after the half day and its meta's `chartPreviousClose` was the last print itself (the baseline of the empty session ahead; indices
+  have no `previousClose`), and `prev = prevCloseOf(m) ?? price` took it. SPY/SPX/NDX/RUT kept their 12-24 candles, so only VIX was hit.
+  Yahoo is unreachable from here, so the response itself was not seen; the diagnosis is from the two files' disagreement on the same print.
+- Changed: `barlessPrev(quote, nBars, cached)` in scripts/market.mjs — a bar-less quote whose prev equals its price takes the prev the last
+  candle-bearing fetch of the same print (`regT`) saw; a quote with candles, a different print or nothing cached keeps Yahoo's number. The fast
+  tick (snapshot.mjs) caches `{ prev, regT }` per name from every fetch that had candles and seeds the cache from `data/SYM-1m.json`'s session
+  after a restart, so the fix holds across handoffs. Two new tests in test/prev-close.test.mjs (fail on the old code); an offline `--once`
+  cycle against test/fake-net.mjs ran clean (the fake's weekend quotes are bar-less with no matching cache, so they keep their number). README
+  count 103. Commit 431b4a2. Feed code changed, so run 52055062237 was cancelled (completed cancelled in ~20 s) and the loop redispatched on
+  main (run 52061506232, 330 min). **Verified on live data:** the new run's first closed-phase push (quotes.json `at` 00:15 ET) reads VIX
+  `price 14.82, prev 15.68` for the same 12-24 12:15 print — the −0.86 day is back; the cache was seeded from VIX-1m.json. Step 1's detached-HEAD trap bit again (the scheduled prompt has no `git checkout main`): `main` was moved
+  to the commit and pushed.
+- State: 103 tests green, smoke clean; app.html unchanged (v81 stays; no artifact publish). Nothing taken from the Backlog proper (the Cboe
+  headers, the ex-dividend quote convention, the flat-final question and the Lab names still need Edwin, FRED needs a key, the sector map is a
+  feed night).
+- Not verified: github.io (unreachable from here); the 12-24 pair's official settle (Monday 09:30); the Monday pre-open: a bar-less VIX with the 12-24 print should
+  read −0.86 until 09:30 (Yahoo's own quote-page convention), then Yahoo's baseline once candles print; `HIST_SYMBOLS` on a real run.
+
 ### 2026-12-26 — scheduled run 44
 - Checked: 100 tests and smoke green before changes (no commits or issues from Edwin since run 43). Saturday night after the Christmas holiday,
   feed in the `closed` phase: loop in progress on `69ad449` (run 51874208081, the 5.5-hour handoff dispatched 19:58 ET Friday, cycle 24,
