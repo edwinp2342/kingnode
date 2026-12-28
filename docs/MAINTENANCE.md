@@ -71,6 +71,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-28 — scheduled run 46
+- Checked: 103 tests and smoke green before changes (no commits or issues from Edwin since run 45). Sunday night into Monday, feed in the
+  `overnight` phase (the 24-hour session opened 20:00 ET): loop in progress on `fbe586c` (run 52213667825, the 5.5-hour handoff dispatched
+  22:01 ET, cycle 104–105, index.json 0.3 min old at 00:10 ET on the one-minute cadence, loopEnd 03:31 ET; fast 77 quotes, 0 fails, 0 429s,
+  **76/77 bars — VIX still bar-less**; sweep 5034/5034 in 28 s, push 3.9 s, 0 slow of 232; `fail` the tier-B dozen `cb:*:http 403`).
+  Schedule ticks 21:53 and 17:23 ET, success; last loops cancelled ×3 (handoffs). **Run 45's fix verified again on live data:** quotes.json
+  VIX `price 14.82, prev 15.68` for the 12-24 12:15 print (the −0.86 day) through the handoff into this run — the cache seeded from
+  VIX-1m.json as designed; SPY 740.23 / prev 734.44, QQQ 680.84 / 677.26 with their 12-24 candles. close-read.json still the 2026-12-24 12:58
+  SELL C −25 ($19.45B core / $50.78B market, `hit: false` provisional, 740.21 at 13:03) — right until Monday's 09:30 settle; the 12-23 pair
+  official (`src: daily`, 734.44). Record 60 reads, 11/18 (C 4/10, B 5/5, D 2/3). breadth `day: 2026-12-24` (2059 up / 660 down, 47.6%
+  above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 4.25 d. macro (EFFR 4.14% on 12-23, yields
+  4/4, BLS November, cpi 2026-11, wrote 5 min ago) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 38.3 d old — the Cboe block's
+  thirty-ninth day, no decision on the Backlog proposal. `node scripts/health.mjs` all green, exit 0. Rendered app.html headlessly against a
+  shallow clone of tonight's data branch served as `data/` with the CDN unreachable, in America/New_York: all 5 groups and every secondary
+  tab (32 views), no page errors, `__knErrors` empty, 0 CDN requests, every panel grepped for NaN / undefined / null / [object Object] /
+  Infinity — clean; Data status "overnight · wrote 1m ago · push 3.9s", Closing read "2026-12-24 · 12:58 SELL C ✗ (provisional)"; the events
+  rail "New Year's Day — market closed · in 4d · JOLTS … in 8d · … Jobs report — Employment Situation (December) 08:30 ET · in 11d" (the
+  01-08 release, nothing on 01-01).
+- Found 0 bugs. Noted: SPX's quote carries `regT` 13:41 ET against a last candle at 13:00 on the half day (Yahoo publishes the index's
+  settled print later) — the feed takes the later of the two, as before; not a bug.
+- Changed (one improvement): `scripts/health.mjs` gains a `settle` line after `record` — the reads of the session before the last opened
+  session (10:30 ET of that open, an hour past the 09:30 settle pass in snapshot.mjs) must carry `outcome.official`; red when still provisional
+  or never judged, a note when no read is dated that session; holidays skipped, the half day counted. Tonight it reads "2026-12-23 × 2 official
+  (daily)"; from 10:30 Monday it judges the 12-24 pair, so a settle that silently fails shows up in step 3 instead of in a by-hand check
+  ("owed Monday 09:30" in runs 43–45). Fixture `pair()` and one new test in test/health.test.mjs (fails on the old script). README count 104,
+  step 3 above lists the check. Commit 0d37d6f. health.mjs is not feed code, so the loop was left running.
+- State: 104 tests green, smoke clean; app.html and scripts/*.mjs used by snapshot.mjs unchanged (v81 stays; no artifact publish). Nothing
+  taken from the Backlog proper (the Cboe headers, the ex-dividend quote convention, the flat-final question and the Lab names still need
+  Edwin, FRED needs a key, the sector map is a feed night).
+- Not verified: github.io (unreachable from here); the 12-24 pair's official settle at Monday 09:30 — tomorrow's `settle` line is the check
+  (expect "2026-12-24 × 2 official (daily)"); Monday's open on live data: VIX's bar-less −0.86 should give way to Yahoo's baseline once
+  candles print; the handoff at 03:31 ET tonight; `HIST_SYMBOLS` on a real run (still unset); the running run's boot log.
+
 ### 2026-12-27 — scheduled run 45
 - Checked: 101 tests and smoke green before changes (no commits or issues from Edwin since run 44). Sunday night, feed in the `closed` phase:
   loop in progress on `c7b447e` (run 52055062237, the 5.5-hour handoff dispatched 23:11 ET, cycle 5, index.json 6.5 min old at 00:10 ET on
