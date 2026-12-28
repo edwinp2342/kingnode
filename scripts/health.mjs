@@ -48,6 +48,15 @@ export function assessHealth(files, now = Date.now()) {
   }
   const crs = files["close-reads.json"];
   if (crs?.record?.all) check("record", null, `${crs.reads?.length ?? "?"} reads · ${crs.record.all.hits}/${crs.record.all.n}${Object.entries(crs.record.byGrade || {}).map(([g, r]) => ` · ${g} ${r.hits}/${r.n}`).join("")}`);
+  // the official settle: a session's reads are judged again against SPY's settled close once the next session's chart is open (09:30 ET,
+  // settleAgainstOfficialClose in snapshot.mjs). An hour after that open, a read of the session before still provisional — or never
+  // judged at all — means the settle pass is not running (the nightly entries used to verify this by hand, "owed Monday 09:30")
+  if (Array.isArray(crs?.reads)) {
+    const lastOpen = onSession && et.min >= 10 * 60 + 30 ? et.date : prevTradingDay(et.date), due = lastOpen ? prevTradingDay(lastOpen) : null;
+    const reads = crs.reads.filter(r => r && r.date === due), late = reads.filter(r => !r.outcome?.official);
+    if (!due || !reads.length) check("settle", null, `no reads dated ${due || "?"} to settle`);
+    else check("settle", late.length === 0, `${due} × ${reads.length}${late.length ? ` · ${late.length} still ${late.some(r => !r.outcome) ? "unjudged" : "provisional"} after the ${lastOpen} open` : ` official (${[...new Set(reads.map(r => r.outcome.src || "?"))].join(", ")})`}`);
+  }
   // anomalies.json: a sane count, no symbol dominating
   const an = files["anomalies.json"];
   if (!an) check("anomalies", false, "anomalies.json missing or unreadable");

@@ -16,6 +16,7 @@ most one small improvement from the backlog when everything is clean. Each run a
    the feed workflow (`gh run list --workflow=data.yml --limit 3` — one run in progress, not failing in a loop),
    `close-read.json` (on a trading day: a 15:50/15:58 read exists — 12:50/12:58 on a 1 PM half day — flow totals in the billions not trillions,
    an outcome after 16:03 / 13:03; run by hand before the first read lands, the previous session's read is the one expected),
+   `settle` (the pair of the session before the last open went `official` by 10:30 ET of that open; red when still provisional),
    `anomalies.json` (counts sane, no single symbol dominating), `hist/index.json` (coverage climbing toward the whole core list,
    no symbol older than 7 days), `macro.json` (readings dated this month or last), `breadth.json`, `scan.json` (rows for the chain list).
 4. Fix what the checks and tests reveal. Small, safe, tested changes only: no architecture rewrites, keep the single-file app,

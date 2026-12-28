@@ -7,6 +7,7 @@ const MIN = 60000, HOUR = 3600e3, DAY = 86400e3;
 // Saturday 2026-12-19 23:58 ET (Sunday 04:58Z): the feed closed, the last session Friday 12-18, the values from the data branch that night
 const NOW = Date.parse("2026-12-20T04:58:00Z");
 const syms = {}; for (const s of ["SPX", "SPY", "QQQ", "NVDA"]) syms[s] = { n: 2512, at: NOW - 3.25 * DAY };
+const pair = (date, outcome) => [{ date, label: "15:50", kind: "call", side: "BUY", grade: "B", outcome: { close: 727.33, ...outcome } }, { date, label: "15:58", kind: "final", side: "BUY", grade: "A", outcome: { close: 727.33, ...outcome } }];
 function files(over = {}) {
   return {
     "index.json": { at: NOW - 9 * MIN, cycle: 11, phase: "closed", chainAt: NOW - 726 * HOUR, next: 600000, run: "50573934434",
@@ -14,7 +15,8 @@ function files(over = {}) {
       sweep: { at: NOW - 2 * HOUR, ms: 47259, n: 5032, ok: 5032, r429: 0 }, push: { n: 14, lastMs: 3431, slow: 0 }, history: { have: 77, total: 77 } },
     "close-read.json": { date: "2026-12-18", label: "15:58", side: "BUY", grade: "B", score: 52, factors: { flow: { total: 40668337182 }, market: { total: 147679442704 } },
       outcome: { close: 727.33, hit: true } },
-    "close-reads.json": { reads: new Array(52), record: { all: { n: 15, hits: 9 }, byGrade: { C: { n: 10, hits: 4 }, B: { n: 3, hits: 3 } } } },
+    "close-reads.json": { reads: [...new Array(48), ...pair("2026-12-17", { hit: true, official: true, src: "daily" }), ...pair("2026-12-18", { hit: true })], // Thursday's pair settled Friday 09:30, Friday's owed Monday
+      record: { all: { n: 15, hits: 9 }, byGrade: { C: { n: 10, hits: 4 }, B: { n: 3, hits: 3 } } } },
     "anomalies.json": { date: "2026-11-19", n: 40, counts: { A: 9, B: 31, C: 0 }, items: [...Array(40)].map((_, i) => ({ sym: i < 3 ? "XLP" : "S" + i })) },
     "hist/index.json": { syms },
     "macro.json": { at: NOW - 63 * MIN, sources: { calendar: "static · verified 2026-12-02", yields: "ok · 4/4", bls: "ok · cpi", nyfed: "ok · EFFR 4.14% on 2026-12-17" }, data: { cpi: { period: "2026-11" } } },
@@ -35,6 +37,7 @@ test("health: a clean Saturday night is green on every check, with the Cboe 403s
   assert.match(h.index.note, /closed · cycle 11 · wrote 9\.0 min ago \(stale after 15 min/);
   assert.match(h["close-read"].note, /2026-12-18 15:58 BUY B \+52 · core \$40\.67B · market \$147\.68B · hit \(provisional\)/);
   assert.match(h.record.note, /52 reads · 9\/15 · C 4\/10 · B 3\/3/);
+  assert.equal(h.settle.ok, true); assert.match(h.settle.note, /^2026-12-17 × 2 official \(daily\)$/, "Saturday night: Thursday's pair is the one owed, settled at Friday's open");
   assert.match(h.hist.note, /4 names · 77\/77 · oldest SPX 3\.25 d/);
   assert.match(h.scan.note, /337 rows · 77 core \+ 150 tier B \+ 110 carried from earlier tier-B lists · at 2026-11-20/);
   assert.equal(FILES.length, 9);
@@ -166,4 +169,31 @@ test("health: the feed workflow — one loop in progress is green, none is red, 
   const rows = assessRuns(null, idx, NOW2);
   assert.equal(rows.length, 1); assert.equal(rows[0].ok, null); assert.match(rows[0].note, /not checked/);
   assert.match(formatHealth(rows), /^     runs {8}feed workflow not checked/);
+});
+
+test("health: a session's reads still provisional an hour after the next open mean the official settle did not run", () => {
+  // Monday 2026-12-21 10:00 ET: Friday's pair is owed at 09:30 but the hour of grace has not passed, Thursday's is still the one judged
+  let h = byName(assessHealth(files(), Date.parse("2026-12-21T15:00:00Z")));
+  assert.equal(h.settle.ok, true); assert.match(h.settle.note, /^2026-12-17 × 2 official/);
+  // Monday 10:31 ET: Friday's pair is due and still provisional — red, named
+  const mon1031 = Date.parse("2026-12-21T15:31:00Z");
+  h = byName(assessHealth(files(), mon1031));
+  assert.equal(h.settle.ok, false); assert.equal(h.settle.note, "2026-12-18 × 2 · 2 still provisional after the 2026-12-21 open");
+  // one of them was never judged at all (the 16:03 pass missed it): the settle judges it for the first time, so it is late the same way
+  const crs = files()["close-reads.json"];
+  h = byName(assessHealth(files({ "close-reads.json": { ...crs, reads: crs.reads.map(r => r?.date === "2026-12-18" && r.label === "15:58" ? { ...r, outcome: undefined } : r) } }), mon1031));
+  assert.equal(h.settle.ok, false); assert.match(h.settle.note, /2 still unjudged after the 2026-12-21 open/);
+  // settled (against the daily close, the final by the quote): green, both sources named; Monday night and Tuesday pre-open alike
+  const settled = { ...crs, reads: crs.reads.map(r => r?.date === "2026-12-18" ? { ...r, outcome: { ...r.outcome, official: true, src: r.label === "15:50" ? "daily" : "quote", settledAt: mon1031 } } : r) };
+  h = byName(assessHealth(files({ "close-reads.json": settled }), mon1031));
+  assert.equal(h.settle.ok, true); assert.equal(h.settle.note, "2026-12-18 × 2 official (daily, quote)");
+  h = byName(assessHealth(files({ "close-reads.json": settled }), Date.parse("2026-12-22T13:10:00Z")));
+  assert.equal(h.settle.ok, true); assert.match(h.settle.note, /^2026-12-18 × 2 official/, "Tuesday 08:10 ET: Monday's open has passed but not by an hour, so Friday's pair is still the one owed");
+  // Monday 2026-12-28 00:10 ET, after the Christmas week: the last open was the 12-24 half day, so the pair owed is 12-23's — the holiday is skipped, the half day is not
+  h = byName(assessHealth(files({ "close-reads.json": { ...crs, reads: [...pair("2026-12-23", { hit: true, official: true, src: "daily" }), ...pair("2026-12-24", { hit: false })] } }), Date.parse("2026-12-28T05:10:00Z")));
+  assert.equal(h.settle.ok, true); assert.equal(h.settle.note, "2026-12-23 × 2 official (daily)");
+  // no reads for the session owed (the feed was down that afternoon): a note, nothing to judge
+  h = byName(assessHealth(files({ "close-reads.json": { ...crs, reads: pair("2026-12-16", { hit: true, official: true, src: "daily" }) } }), NOW));
+  assert.equal(h.settle.ok, null); assert.equal(h.settle.note, "no reads dated 2026-12-17 to settle");
+  assert.match(formatHealth(assessHealth(files(), mon1031)), /^RED {2}settle {6}2026-12-18 × 2 · 2 still provisional/m);
 });
