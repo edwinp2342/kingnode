@@ -255,7 +255,21 @@ test("a successor run starts from the reads on file: the 15:58 handoff of 2026-1
   const seeded = closeReadDone([old, call], "2026-12-10");
   assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: seeded }), { step: "final", label: "15:58", kind: "final", call: null }, "only the final is owed — before the fix `done` was null and the call was rebuilt from 15:59's tape");
   assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: closeReadDone([old, call, fin], "2026-12-10") }), null, "both reads pushed before the handoff: nothing to do");
-  assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: closeReadDone([old], "2026-12-10") }), { step: "final", label: "15:58", kind: "final", call: { label: "15:50", kind: "call" } }, "a day with no reads on file still builds the missed call");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done: closeReadDone([old], "2026-12-10") }), { step: "final", label: "15:58", kind: "final", call: { label: "15:50", kind: "call", rebuilt: "built at 15:59 with the final — the 15:50 tick was missed" } }, "a day with no reads on file still builds the missed call, marked so it is never judged");
+});
+
+test("a stale clock after the final owes nothing: 12-28's market loop reached closingRead() at 15:58:19 with a 15:57 clock and `done` 15:58 — the old `done !== call` rebuilt the call from the 15:58 tape, then the final again", () => {
+  const call = { v: 2, date: "2026-12-28", label: "15:50", kind: "call", side: "SELL", grade: "C", score: -32, spy: { px: 738.4 } };
+  const fin = { v: 2, date: "2026-12-28", label: "15:58", kind: "final", side: "SELL", grade: "C", score: -21, spy: { px: 738.67 } };
+  const done = closeReadDone([call, fin], "2026-12-28"); assert.equal(done, "15:58");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 57, { done }), null, "the market loop's 15:57 clock, the final already on file: nothing (was the call again)");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 50, { done }), null); assert.deepEqual(closeReadDue("regular", 15 * 60 + 59, { done }), null);
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 57, { done: "15:50" }), null, "the call on file, before 15:58: nothing");
+  assert.deepEqual(closeReadDue("regular", 15 * 60 + 57, { done: null }), { step: "call", label: "15:50", kind: "call" }, "no read yet: the call, unmarked — it is taken at its own minute");
+  // the call built alongside the final (the 15:50 tick missed) gets the move but no verdict, so the record never counts it
+  const late = closeReadDue("regular", 15 * 60 + 58, { done: null }); assert.match(late.call.rebuilt, /built at 15:58 with the final/);
+  const o = resolveCloseRead({ ...call, rebuilt: late.call.rebuilt }, 738.64); assert.equal(o.hit, null); assert.match(o.notJudged, /not a real 15:50 call/);
+  assert.deepEqual(closeReadRecord([{ ...call, rebuilt: late.call.rebuilt, outcome: o }]), { byGrade: {}, all: { n: 0, hits: 0 } });
 });
 
 test("half day: the closing read keys on the session's close — 12:50 / 12:58 / 13:03 on 2026-11-27, 15:50 / 15:58 / 16:03 otherwise", () => {
@@ -268,7 +282,7 @@ test("half day: the closing read keys on the session's close — 12:50 / 12:58 /
   assert.deepEqual(closeReadDue("regular", 12 * 60 + 50, half), { step: "call", label: "12:50", kind: "call" });
   assert.deepEqual(closeReadDue("regular", 12 * 60 + 53, { ...half, done: "12:50" }), null, "the call is taken once");
   assert.deepEqual(closeReadDue("regular", 12 * 60 + 58, { ...half, done: "12:50" }), { step: "final", label: "12:58", kind: "final", call: null });
-  assert.deepEqual(closeReadDue("regular", 12 * 60 + 59, { ...half, done: null }), { step: "final", label: "12:58", kind: "final", call: { label: "12:50", kind: "call" } }, "a missed call is built with the final");
+  assert.deepEqual(closeReadDue("regular", 12 * 60 + 59, { ...half, done: null }), { step: "final", label: "12:58", kind: "final", call: { label: "12:50", kind: "call", rebuilt: "built at 12:59 with the final — the 12:50 tick was missed" } }, "a missed call is built with the final, marked so it is never judged");
   assert.deepEqual(closeReadDue("regular", 12 * 60 + 59, { ...half, done: "12:58" }), null);
   assert.deepEqual(closeReadDue("post", 13 * 60 + 2, half), null, "the verdict waits three minutes"); assert.deepEqual(closeReadDue("post", 13 * 60 + 3, half), { step: "resolve" });
   assert.deepEqual(closeReadDue("post", 15 * 60 + 50, half), { step: "resolve" }, "15:50 on a half day is after the bell — no read, the verdict is still owed"); assert.deepEqual(closeReadDue("post", 15 * 60 + 50, { ...half, resolved: true }), null);

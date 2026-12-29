@@ -133,11 +133,15 @@ export function closeReadText(r) {
 // 2026-11-26 the times were fixed at 15:50 / 15:58 / 16:03, so a half day's session ended without a read). The call lands ten minutes before the
 // close, the final two minutes before (building the call first if it was missed), the verdict three minutes after. `done` is the label of the
 // last read taken that day, `resolved` whether the verdict ran. Labels are the clock times; `kind` ("call" / "final") is what the record keys on.
+// Once the final is on file nothing but the verdict is owed, whatever minute the caller's clock says: on 2026-12-28 the market loop reached
+// its closingRead() with a clock read before its 29-second sweep (15:57, `done` already 15:58) and the old `done !== call` test rebuilt the
+// call from the 15:58 tape, which made the final "owed" again for the fast loop — both real reads (SELL C −32 / SELL C −21) were overwritten
+// by BUY C +38 twins. A call built with the final (the 15:50 tick missed) carries `rebuilt`, so resolveCloseRead() gives it no verdict.
 export const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 export function closeReadDue(ph, min, { closeMin = 16 * 60, done = null, resolved = false } = {}) {
   const call = hhmm(closeMin - 10), fin = hhmm(closeMin - 2);
-  if (ph === "regular" && min >= closeMin - 10 && min < closeMin - 2 && done !== call) return { step: "call", label: call, kind: "call" };
-  if (ph === "regular" && min >= closeMin - 2 && done !== fin) return { step: "final", label: fin, kind: "final", call: done ? null : { label: call, kind: "call" } };
+  if (ph === "regular" && min >= closeMin - 10 && min < closeMin - 2 && done == null) return { step: "call", label: call, kind: "call" };
+  if (ph === "regular" && min >= closeMin - 2 && done !== fin) return { step: "final", label: fin, kind: "final", call: done ? null : { label: call, kind: "call", rebuilt: `built at ${hhmm(min)} with the final — the ${call} tick was missed` } };
   if (ph !== "regular" && min >= closeMin + 3 && min < 20 * 60 && !resolved) return { step: "resolve" };
   return null;
 }
