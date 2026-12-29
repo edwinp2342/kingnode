@@ -71,6 +71,39 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-29 — scheduled run 47
+- Checked: 104 tests and smoke green before changes (no commits or issues from Edwin since run 46). Monday night, feed in the `overnight`
+  phase: loop in progress on `e6bcb09` (run 52419759311, dispatched 19:47 ET, cycle 210, index.json 0.7 min old at 00:12 ET; fast 77/77 bars,
+  0 fails, 0 429s — VIX has candles again, as run 46 expected; sweep 5029/5029 in 41 s, push 3.5 s, 0 slow of 486; `fail` 89 chain 403s).
+  Schedule ticks 23:40 and 17:35 ET, success; last loops cancelled ×3 (handoffs). `settle` **"2026-12-24 × 2 official (daily)"** — the Monday
+  09:30 settle run 46 could not verify happened (12-24 12:50 SELL D and 12:58 SELL C both official, `src: daily`, 740.23). breadth
+  `day: 2026-12-28` (1173 up / 1542 down, 46.2% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest
+  SPX 5.25 d. macro (EFFR 4.14% on 12-24, yields 4/4, BLS November, cpi 2026-11) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 39.3 d —
+  the Cboe block's fortieth day, no decision on the Backlog proposal. `node scripts/health.mjs` all green, exit 0 — but reading the numbers:
+  close-read.json "2026-12-28 15:58 BUY C +38 · core $19.45B · market $74.94B · miss (provisional)", and close-reads.json showed the 12-28
+  **15:50 and 15:58 reads identical** (same flow $2.24B / $19.45B, same market $74.94B, same breadth.at, SPY 738.67), the "15:50" one written
+  at 15:58:19 ET. The run's log (job 161974912901) has the real sequence: 15:50:01 `closing read 15:50: SELL C (−32)` ($158M net on $12.67B),
+  15:58:03 `15:58: SELL C (−21)`, 15:58:14 market sweep done, **15:58:19 `15:50: BUY C (38)`**, 15:58:28 `15:58: BUY C (38)`, 16:03 resolved
+  "2 read(s) · record 11/19".
+- Found 1 bug (feed): **the market loop's closingRead() ran with a stale clock and rebuilt both reads after the final.** `marketLoop` reads
+  `t = etNow()` at the top of its iteration, then sweeps for ~29 s, then called `closingRead(ph, t)`: at 15:58:19 its clock said 15:57 while
+  `CR.done` was already "15:58", and `closeReadDue`'s call branch tested `done !== "15:50"` — true — so the call was rebuilt from the 15:58
+  tape, `CR.done` went back to "15:50", and the fast loop owed the final again nine seconds later. The real call and final were overwritten
+  by BUY C +38 twins (the record judged the rebuilt call a flat miss; the real SELL C −32 would have been a flat miss too, so the count did
+  not move, but the read on file was wrong). The `rebuilt` marker resolveCloseRead() honours since run 30 was only ever set by hand.
+- Fixed (dd732c3): `closeReadDue` owes the call only when nothing is on file (`done == null`), nothing but the verdict once the final is;
+  the market loop passes a fresh `etNow()`; a call built alongside the final (the 15:50 tick missed) carries `rebuilt: "built at HH:MM with
+  the final — the 15:50 tick was missed"` so it gets the move but no verdict. New test in test/close-read.test.mjs replaying the 12-28 minute
+  (fails on the old code: the old script owes the call again), two assertions updated for the marker. README count 105.
+- Data repaired on the `data` branch (0cdc7fe, between the cancel and the redispatch): the 12-28 15:50 read marked `rebuilt` (the note names
+  the real call, SELL C −32 at 15:50:01, from the run log — its factors and text are lost), outcome `hit: null` / `notJudged`, record
+  recomputed with the repo's `closeReadRecord()` → **11/18** (C 4/10, B 5/5, D 2/3); the 15:58 BUY C +38 left as the day's final (a genuine
+  15:58-minute read, 25 s after the one it replaced). Feed run 52419759311 cancelled, 52455057140 dispatched on dd732c3 (00:15 ET, 5.5 h).
+- State: 105 tests green, smoke clean; app.html unchanged (v81 stays; no artifact publish). No backlog item taken — the night went to the bug.
+- Not verified: github.io (unreachable from here); the fix on a live close (Tuesday 15:50 / 15:58 — expect two different reads, the final's
+  factors on a later tape than the call's, and `settle` "2026-12-28 × 2" with the call unjudged and the final official on Wednesday morning);
+  `HIST_SYMBOLS` on a real run (still unset).
+
 ### 2026-12-28 — scheduled run 46
 - Checked: 103 tests and smoke green before changes (no commits or issues from Edwin since run 45). Sunday night into Monday, feed in the
   `overnight` phase (the 24-hour session opened 20:00 ET): loop in progress on `fbe586c` (run 52213667825, the 5.5-hour handoff dispatched
