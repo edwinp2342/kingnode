@@ -17,6 +17,7 @@ most one small improvement from the backlog when everything is clean. Each run a
    `close-read.json` (on a trading day: a 15:50/15:58 read exists — 12:50/12:58 on a 1 PM half day — flow totals in the billions not trillions,
    an outcome after 16:03 / 13:03; run by hand before the first read lands, the previous session's read is the one expected),
    `settle` (the pair of the session before the last open went `official` by 10:30 ET of that open; red when still provisional),
+   `pair` (the newest session's call and final built from two tapes, the call written first; red on twins unless the call is marked `rebuilt`),
    `anomalies.json` (counts sane, no single symbol dominating), `hist/index.json` (coverage climbing toward the whole core list,
    no symbol older than 7 days), `macro.json` (readings dated this month or last), `breadth.json`, `scan.json` (rows for the chain list).
 4. Fix what the checks and tests reveal. Small, safe, tested changes only: no architecture rewrites, keep the single-file app,

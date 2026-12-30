@@ -48,6 +48,19 @@ export function assessHealth(files, now = Date.now()) {
   }
   const crs = files["close-reads.json"];
   if (crs?.record?.all) check("record", null, `${crs.reads?.length ?? "?"} reads · ${crs.record.all.hits}/${crs.record.all.n}${Object.entries(crs.record.byGrade || {}).map(([g, r]) => ` · ${g} ${r.hits}/${r.n}`).join("")}`);
+  // the newest session's call and final must be two reads: built from different tapes (flow total and breadth stamp), the call written
+  // first. On 2026-12-28 a stale clock rebuilt the 15:50 call after the 15:58 final and both came out identical; every other check was
+  // green (run 47 found it by reading the numbers). A call the feed marks `rebuilt` (the 15:50 tick missed) is expected to match
+  if (Array.isArray(crs?.reads)) {
+    const last = crs.reads.filter(Boolean).reduce((d, r) => (r.date > d ? r.date : d), "");
+    const call = crs.reads.find(r => r?.date === last && r.kind === "call"), fin = crs.reads.find(r => r?.date === last && r.kind === "final");
+    if (call && fin) {
+      const tape = r => r.factors?.flow?.total != null ? `${r.factors.flow.total}|${r.factors.market?.total}|${r.factors.breadth?.at}` : null;
+      const twins = tape(call) != null && tape(call) === tape(fin), late = call.at != null && fin.at != null && call.at >= fin.at;
+      const bad = !call.rebuilt && (twins || late);
+      check("pair", !bad, `${last} ${call.label} ${call.side} ${call.score > 0 ? "+" : ""}${call.score} / ${fin.label} ${fin.side} ${fin.score > 0 ? "+" : ""}${fin.score}${call.rebuilt ? " · call marked rebuilt" : ""}${!call.rebuilt && twins ? " · SAME TAPE (call rebuilt from the final's data)" : ""}${!call.rebuilt && late ? " · call written after the final" : ""}`);
+    }
+  }
   // the official settle: a session's reads are judged again against SPY's settled close once the next session's chart is open (09:30 ET,
   // settleAgainstOfficialClose in snapshot.mjs). An hour after that open, a read of the session before still provisional — or never
   // judged at all — means the settle pass is not running (the nightly entries used to verify this by hand, "owed Monday 09:30")

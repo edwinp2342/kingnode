@@ -197,3 +197,24 @@ test("health: a session's reads still provisional an hour after the next open me
   assert.equal(h.settle.ok, null); assert.equal(h.settle.note, "no reads dated 2026-12-17 to settle");
   assert.match(formatHealth(assessHealth(files(), mon1031)), /^RED {2}settle {6}2026-12-18 × 2 · 2 still provisional/m);
 });
+
+test("health: the newest session's call and final built from one tape (the 2026-12-28 stale-clock rebuild) go red unless the call is marked rebuilt", () => {
+  // Tuesday 2026-12-29 00:10 ET, the values on file that night: the "15:50" call written at 15:58:19 from the 15:58 tape, identical to the final
+  const tape = { flow: { net: 2241484844, total: 19449109123 }, market: { total: 74935956080 }, breadth: { at: 1798491494762 } };
+  const call = { date: "2026-12-28", label: "15:50", kind: "call", side: "BUY", grade: "C", score: 38, at: 1798491499210, factors: tape };
+  const fin = { date: "2026-12-28", label: "15:58", kind: "final", side: "BUY", grade: "C", score: 38, at: 1798491507993, factors: tape };
+  const at = Date.parse("2026-12-29T05:10:00Z"), withReads = reads => files({ "close-reads.json": { reads: [...pair("2026-12-24", { hit: true, official: true, src: "daily" }), ...reads] } });
+  let h = byName(assessHealth(withReads([call, fin]), at));
+  assert.equal(h.pair.ok, false); assert.equal(h.pair.note, "2026-12-28 15:50 BUY +38 / 15:58 BUY +38 · SAME TAPE (call rebuilt from the final's data)");
+  // the call written after the final, on a different tape, is red too
+  h = byName(assessHealth(withReads([{ ...call, at: fin.at + 1000, factors: { ...tape, breadth: { at: 1 } } }, fin]), at));
+  assert.equal(h.pair.ok, false); assert.match(h.pair.note, /call written after the final$/);
+  // the repaired file (run 47): the call carries `rebuilt` — noted, green
+  h = byName(assessHealth(withReads([{ ...call, rebuilt: "built at 15:58 with the final" }, fin]), at));
+  assert.equal(h.pair.ok, true); assert.match(h.pair.note, /call marked rebuilt$/);
+  // 2026-12-29, the fix on a live close: two reads, two tapes, the call first — green
+  h = byName(assessHealth(withReads([{ ...call, date: "2026-12-29", side: "BALANCED", score: 6, at: 1798577416811, factors: { flow: { total: 13678588171 }, market: { total: 46376018741 }, breadth: { at: 1798577095736 } } },
+    { ...fin, date: "2026-12-29", side: "SELL", score: -26, at: 1798577883753, factors: { flow: { total: 20289489141 }, market: { total: 66449772212 }, breadth: { at: 1798577802767 } } }]), at));
+  assert.equal(h.pair.ok, true); assert.equal(h.pair.note, "2026-12-29 15:50 BALANCED +6 / 15:58 SELL -26");
+  assert.match(formatHealth(assessHealth(withReads([call, fin]), at)), /^RED {2}pair {8}2026-12-28/m);
+});
