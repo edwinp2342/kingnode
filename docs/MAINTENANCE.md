@@ -72,6 +72,25 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-30 — scheduled run 48
+- Checked: 105 tests and smoke green before changes (no commits or issues from Edwin since run 47). Tuesday night, feed in the `overnight`
+  phase: loop in progress on `dd732c3` (run 52667735643, dispatched 22:03 ET, cycle 100, index.json 0.2 min old at 00:10 ET; fast 77/77 bars,
+  0 fails, 0 429s; sweep 5033/5033 in 44 s, push 3.5 s, 0 slow of 225; `fail` 89 chain 403s). Schedule tick 20:57 ET success; last loops
+  cancelled ×3 (handoffs). **Run 47's fix verified on a live close:** 12-29 has two distinct reads — 15:50 call BALANCED D +6 written 15:50:16
+  ($13.68B core / $46.38B market), 15:58 final SELL C −26 written 15:58:03 ($20.29B / $66.45B), different breadth stamps; close-read.json
+  "2026-12-29 15:58 SELL C −26 · miss (provisional)". `settle` "2026-12-28 × 2 official (daily)" (the rebuilt call unjudged as repaired).
+  Record 64 reads, 12/19 (C 4/10, B 5/5, D 3/4). breadth `day: 2026-12-29` (1103 up / 1619 down, 45.1% above the 50-day). anomalies.json
+  2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 6.25 d. macro (EFFR 4.14% on 12-28, yields 4/4, BLS, cpi 2026-11) ok. scan 337
+  rows, `at` 11-19 (frozen); chainAt 40.3 d — the Cboe block's forty-first day, no decision on the Backlog proposal. health.mjs all green.
+- Found 0 bugs.
+- Changed (one improvement, e87ed06): `scripts/health.mjs` gains a `pair` line — the newest session's call and final must be built from two
+  tapes (flow total, market total, breadth stamp) with the call written first; red on twins or a late call unless the call carries `rebuilt`.
+  This is the check that would have caught run 47's bug in step 3 instead of by hand. One new test in test/health.test.mjs replaying the 12-28
+  twins, the repaired file and the 12-29 pair (fails on the old script); README count 106; step 3 above lists it. Not feed code, loop left running.
+- State: 106 tests green, smoke clean; app.html unchanged (v81 stays; no artifact publish).
+- Not verified: github.io (unreachable from here); 12-29's official settle at Wednesday 09:30 (tomorrow's `settle` line); `HIST_SYMBOLS` on a
+  real run (still unset). Backlog questions for Edwin (Cboe headers, ex-dividend convention, flat finals, Lab names) still open.
+
 ### 2026-12-29 — scheduled run 47
 - Checked: 104 tests and smoke green before changes (no commits or issues from Edwin since run 46). Monday night, feed in the `overnight`
   phase: loop in progress on `e6bcb09` (run 52419759311, dispatched 19:47 ET, cycle 210, index.json 0.7 min old at 00:12 ET; fast 77/77 bars,
