@@ -45,9 +45,15 @@ export function blsSeriesToReadings(series, now = Date.now()) {
   for (const k of Object.keys(data)) data[k].src = "bls"; data.asOf = new Date(now).toISOString();
   return data;
 }
+// the years to ask BLS for: the current ET year and the two before it. y/y compares the latest month with the same month a year earlier (13
+// months for `yoy13`), and in January the latest published month is the previous November or December — so a two-year window (y−1..y) loses
+// the base month every January (from 19:00 ET on 12-31, when the UTC year turns) and CPI and earnings y/y go blank until spring
+export function blsYears(now = Date.now()) {
+  const y = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(new Date(now)));
+  return { startyear: String(y - 2), endyear: String(y) };
+}
 async function blsReadings(out) {
-  const y = new Date().getUTCFullYear();
-  const r = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", { method: "POST", headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ seriesid: Object.keys(BLS), startyear: String(y - 1), endyear: String(y) }), signal: AbortSignal.timeout(20000) });
+  const r = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", { method: "POST", headers: { "content-type": "application/json", "user-agent": UA }, body: JSON.stringify({ seriesid: Object.keys(BLS), ...blsYears(out.at) }), signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error("http " + r.status);
   const j = await r.json(); if (j.status !== "REQUEST_SUCCEEDED") throw new Error((j.message || []).join("; ") || j.status);
   const data = blsSeriesToReadings(j.Results?.series, out.at); Object.assign(out.data, data); out.sources.bls = `ok · ${Object.keys(data).filter(k => k !== "asOf").join(", ")}`;

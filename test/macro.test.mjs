@@ -2,7 +2,7 @@
 // whole fetch with the network stubbed (every source answering, then every source failing).  `node --test test/macro.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { blsSeriesToReadings, targetRangeFromEffr, fredDatesToReleases, dedupeReleases, fetchMacro } from "../scripts/macro.mjs";
+import { blsSeriesToReadings, targetRangeFromEffr, fredDatesToReleases, dedupeReleases, fetchMacro, blsYears } from "../scripts/macro.mjs";
 
 const series = (id, rows) => ({ seriesID: id, data: rows.map(([year, period, value]) => ({ year, period, periodName: period, value: String(value) })) });
 const months = (id, start, vals) => { const out = []; let [y, m] = start.split("-").map(Number); for (const v of vals) { out.push([String(y), "M" + String(m).padStart(2, "0"), v]); m++; if (m > 12) { m = 1; y++; } } return series(id, out.reverse()); }; // BLS lists newest first
@@ -99,4 +99,21 @@ test("the verified calendar runs through March 2027 on the publishers' dates, an
   assert.ok(cal.releases.every((r, k, a) => k === 0 || a[k - 1].date <= r.date), "sorted by date");
   assert.ok(cal.releases.every(r => new Date(r.date + "T12:00:00Z").getUTCDay() % 6 !== 0), "no release on a weekend");
   assert.equal(cal.verified, "2026-12-02");
+});
+
+test("BLS is asked for three years, so January's y/y still finds last year's month (2026-12-31 19:00 ET, the UTC year has turned)", async () => {
+  assert.deepEqual(blsYears(Date.parse("2027-01-01T00:30:00Z")), { startyear: "2024", endyear: "2026" }, "still 2026 in ET");
+  assert.deepEqual(blsYears(Date.parse("2027-01-15T15:00:00Z")), { startyear: "2025", endyear: "2027" });
+  // a BLS stand-in that answers only the years asked for, the way the real API does
+  const all = [["2026", "M11", "330"], ["2026", "M10", "329"], ["2025", "M11", "320"], ["2025", "M09", "318"]];
+  const realFetch = globalThis.fetch; let asked = null;
+  globalThis.fetch = async (url, opts) => { const u = String(url); if (!u.includes("api.bls.gov")) throw new Error("offline");
+    asked = JSON.parse(opts.body); const rows = all.filter(r => r[0] >= asked.startyear && r[0] <= asked.endyear);
+    return { ok: true, status: 200, json: async () => ({ status: "REQUEST_SUCCEEDED", Results: { series: [{ seriesID: "CUSR0000SA0", data: rows.map(([year, period, value]) => ({ year, period, value })) }] } }) }; };
+  try {
+    const doc = await fetchMacro({ now: Date.parse("2027-01-05T15:00:00Z"), fredKey: "" });
+    assert.equal(asked.startyear, "2025");
+    assert.equal(doc.data.cpi.period, "2026-11");
+    assert.equal(doc.data.cpi.yoy, 3.13, "Nov 2026 against Nov 2025 — not blank because the base year was never requested");
+  } finally { globalThis.fetch = realFetch; }
 });
