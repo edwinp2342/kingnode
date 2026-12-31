@@ -72,6 +72,28 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2026-12-31 — scheduled run 49
+- Checked: 106 tests and smoke green before changes (no commits or issues from Edwin since run 48). Wednesday night, feed in the `overnight`
+  phase: loop in progress on `5ffe754` (run 52873569762, cycle 204, index.json 0.6 min old at 00:10 ET; fast 77/77 bars, 0 fails, 0 429s;
+  sweep 5033/5033 in 56 s, push 4.1 s, 0 slow of 472; `fail` 12 chain 403s). Schedule tick success 5.5 h earlier; last loops cancelled ×3
+  (handoffs). close-read.json "2026-12-30 15:58 BUY B +43 · core $22.77B · market $64.80B · miss (provisional)"; `pair` 15:50 BUY +49 /
+  15:58 BUY +43 (two tapes — run 47's fix holding a second close); `settle` "2026-12-29 × 2 official (daily)" (the Wednesday settle run 48
+  could not verify happened). Record 66 reads, 12/20 (C 4/10, B 5/6, D 3/4). breadth `day: 2026-12-30` (411 up / 2319 down, 37.5% above the
+  50-day). anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 0.25 d. macro (EFFR 4.14% on 12-29, yields 4/4, BLS 4
+  series, CPI 2026-11 y/y 3.73%, core 2.93%, AHE y/y 2.97%) ok. scan 337 rows, `at` 11-19 (frozen); chainAt 41.3 d — the Cboe block's
+  forty-second day, no decision on the Backlog proposal. health.mjs all green. Year-end sweep: NYSE holiday lists (feed and app) run through
+  2027-12-24 and mark 2027-01-01 closed; 12-31 is a full session.
+- Found 1 bug (feed, year rollover): `blsReadings` asked BLS for `startyear = UTC year − 1`. From 19:00 ET tonight that is 2026–2027, and
+  the latest month (2026-11, then 2026-12 from mid-January) has no year-earlier month in the answer, so CPI, core CPI and hourly-earnings y/y
+  (and the `yoy13` fallback) would have gone blank on the Macro tab and in Ava until the 2027 data covered twelve months.
+- Fixed (f88979a): `blsYears(now)` — the ET year and the two before it (BLS v1 allows ten). New test in test/macro.test.mjs with a BLS
+  stand-in that answers only the years asked (fails on the old code); README count 107. Feed code, so run 52873569762 was cancelled
+  (completed cancelled) and 52906732667 dispatched on f88979a (330 min).
+- State: 107 tests green, smoke clean; app.html unchanged (v81 stays; no artifact publish). No backlog item taken — the night went to the bug.
+- Not verified: github.io (unreachable from here); the fix on a real January request (the first macro refresh after 19:00 ET 12-31 —
+  expect `cpi.yoy` still set for 2026-11); `HIST_SYMBOLS` on a real run (still unset). Backlog questions for Edwin (Cboe headers,
+  ex-dividend convention, flat finals, Lab names) still open.
+
 ### 2026-12-30 — scheduled run 48
 - Checked: 105 tests and smoke green before changes (no commits or issues from Edwin since run 47). Tuesday night, feed in the `overnight`
   phase: loop in progress on `dd732c3` (run 52667735643, dispatched 22:03 ET, cycle 100, index.json 0.2 min old at 00:10 ET; fast 77/77 bars,
