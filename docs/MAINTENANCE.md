@@ -72,6 +72,27 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2027-01-01 — scheduled run 50
+- Checked: **npm test red before changes, 106/107** (no commits or issues from Edwin since run 49); smoke clean. New Year's Day (market
+  closed), feed in the `closed` phase: loop in progress on `f88979a` (run 53079129332, dispatched 21:58 ET, cycle 100, index.json 1.4 min old;
+  fast 77/77 bars, 0 fails, 0 429s; sweep 5027/5027 in 43 s, push 3.6 s, 0 slow of 221; `fail` 12 chain 403s). Watchdog tick 2.4 h earlier,
+  success; last loops cancelled ×3 (handoffs). close-read.json "2026-12-31 15:58 BALANCED D −15 · core $23.27B · market $65.88B · unjudged
+  (provisional)"; `pair` 15:50 SELL −26 / 15:58 BALANCED −15 (two tapes); `settle` "2026-12-30 × 2 official (quote)". Record 68 reads, 12/21
+  (C 4/11, B 5/6, D 3/4). breadth `day: 2026-12-31` (615 up / 2095 down, 32.5% above the 50-day). anomalies.json 2026-11-19 (frozen, 40 items,
+  XLP 3). hist 77/77, oldest SPX 1.25 d. macro ok, EFFR 4.14% on 12-30. **Run 49's BLS fix verified on a post-rollover refresh:** macro.json
+  written 1.4 min before the check still carries cpi 2026-11 y/y 3.73%, core 2.93%, hourly earnings y/y 2.97%. scan 337 rows, `at` 11-19
+  (frozen); chainAt 42.3 d — the Cboe block's forty-third day, no decision on the Backlog proposal. health.mjs all green.
+- Found 1 bug (app, year rollover): `whenLabel()` took the seven-day cut from `Date.now()` but the same-year test from `new Date()` — two
+  reads of the clock. In a browser they agree, but test/when-label.test.mjs pins `Date.now()` to 2026-12-05, so from 2027-01-01 the
+  Nov 19 2026 stamp printed "Nov 19, 2026 5:21 PM" instead of "Thu, Nov 19 5:21 PM" and the suite went red.
+- Fixed (d84795e): the year comes from `new Date(Date.now())`. The existing test is the regression test (fails on v81 today, passes on v82).
+  App v82 (KN_VERSION, sw.js CACHE, index.html). Not feed code, loop left running. Preview artifact updated (version 53, two-line edit of the
+  live page; capabilities and the 94 bundled data files carried). The publisher warns the page offers a plain download link viewers cannot
+  use inside the artifact viewer (pre-existing; a `downloads` capability would fix it in the preview — a candidate, not urgent).
+- State: 107 tests green, smoke clean. No backlog item taken — the night went to the bug.
+- Not verified: github.io (unreachable from here); the preview in a browser; Monday 01-04's first 2027 session (expect the 12-31 pair to
+  settle official by 10:30). Backlog questions for Edwin (Cboe headers, ex-dividend convention, flat finals, Lab names) still open.
+
 ### 2026-12-31 — scheduled run 49
 - Checked: 106 tests and smoke green before changes (no commits or issues from Edwin since run 48). Wednesday night, feed in the `overnight`
   phase: loop in progress on `5ffe754` (run 52873569762, cycle 204, index.json 0.6 min old at 00:10 ET; fast 77/77 bars, 0 fails, 0 429s;
