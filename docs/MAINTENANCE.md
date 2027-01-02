@@ -74,6 +74,24 @@ most one small improvement from the backlog when everything is clean. Each run a
 
 ## Entries
 
+### 2027-01-02 — scheduled run 51
+- Checked: 107 tests and smoke green before changes (no commits or issues from Edwin since run 50). Friday night after New Year's Day,
+  feed in the `closed` phase: loop in progress on `2a776c2` (run 53224795582, dispatched 19:44 ET 01-01, cycle 25, index.json 8.6 min old;
+  fast 76/77 bars — VIX bar-less again, the Yahoo closed-day gap of 12-26, quote still right: 17.69 vs prev 16.82, the real 12-31 move;
+  0 fails, 0 429s; sweep 5027/5027 in 56 s, push 4.3 s, 0 slow of 31; `fail` 12 chain 403s). Watchdog tick 4.4 h earlier, success; last
+  loops cancelled ×3 (handoffs). close-read.json "2026-12-31 15:58 BALANCED D −15 · core $23.27B · market $65.88B · unjudged (provisional)";
+  `pair` 15:50 SELL −26 / 15:58 BALANCED −15; `settle` "2026-12-30 × 2 official (quote)". Record 68 reads, 12/21. breadth `day: 2026-12-31`.
+  anomalies.json 2026-11-19 (frozen, 40 items, XLP 3). hist 77/77, oldest SPX 2.25 d. macro ok (CPI 2026-11, EFFR 4.14% on 12-30). scan
+  337 rows, `at` 11-19 (frozen); chainAt 43.3 d — the Cboe block's forty-fourth day. health.mjs all green.
+- Found: no bugs. Swept for the next year-rollover trap after runs 49–50: the NYSE holiday and half-day lists in scripts/market-clock.mjs and
+  app.html are identical and run through 2027-12-24 / 2027-11-26; app FOMC dates run through 2027-12-08.
+- Improvement (c5c5c2a): health.mjs `calendar` line — how far the hand-kept holiday list runs (356 d tonight), red inside 90 days with
+  where to add the next year; new test in test/health.test.mjs for the runway and for app.html's copy matching the feed's. README count 108;
+  step 3 above names the check. Not feed code (no redispatch); app.html unchanged (v82 stays, no artifact publish).
+- State: 108 tests green, smoke clean.
+- Not verified: github.io (unreachable from here); Monday 01-04's first 2027 session (expect the 12-31 pair official by 10:30). Backlog
+  questions for Edwin (Cboe headers, ex-dividend convention, flat finals, Lab names) still open.
+
 ### 2027-01-01 — scheduled run 50
 - Checked: **npm test red before changes, 106/107** (no commits or issues from Edwin since run 49); smoke clean. New Year's Day (market
   closed), feed in the `closed` phase: loop in progress on `f88979a` (run 53079129332, dispatched 21:58 ET, cycle 100, index.json 1.4 min old;
