@@ -1,7 +1,9 @@
 // Feed health check (scripts/health.mjs): the nightly step-3 checks as one pure function.   `node --test test/health.test.mjs`
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessHealth, assessRuns, formatHealth, FILES } from "../scripts/health.mjs";
+import fs from "node:fs";
+import { assessHealth, assessRuns, formatHealth, FILES, calendarRunway } from "../scripts/health.mjs";
+import { NYSE_HOLIDAYS, NYSE_HALF_DAYS } from "../scripts/market-clock.mjs";
 
 const MIN = 60000, HOUR = 3600e3, DAY = 86400e3;
 // Saturday 2026-12-19 23:58 ET (Sunday 04:58Z): the feed closed, the last session Friday 12-18, the values from the data branch that night
@@ -217,4 +219,21 @@ test("health: the newest session's call and final built from one tape (the 2026-
     { ...fin, date: "2026-12-29", side: "SELL", score: -26, at: 1798577883753, factors: { flow: { total: 20289489141 }, market: { total: 66449772212 }, breadth: { at: 1798577802767 } } }]), at));
   assert.equal(h.pair.ok, true); assert.equal(h.pair.note, "2026-12-29 15:50 BALANCED +6 / 15:58 SELL -26");
   assert.match(formatHealth(assessHealth(withReads([call, fin]), at)), /^RED {2}pair {8}2026-12-28/m);
+});
+
+test("health: the hand-kept NYSE calendar — a runway line that goes red inside 90 days, and the app's copy matches the feed's", () => {
+  // the real list on the fixture night: through 2027-12-24, green
+  const h = byName(assessHealth(files(), NOW));
+  assert.equal(h.calendar.ok, true); assert.match(h.calendar.note, /^NYSE holidays listed through 2027-12-24 \(\d+ d\)$/);
+  // run out: late September 2027 is inside 90 days of the last listed date and says where to add the next year
+  let r = calendarRunway([...NYSE_HOLIDAYS, ...NYSE_HALF_DAYS], Date.parse("2027-09-30T16:00:00Z"));
+  assert.equal(r.ok, false); assert.equal(r.last, "2027-12-24"); assert.match(r.note, /\(84 d\) · add next year's dates to scripts\/market-clock\.mjs and app\.html$/);
+  r = calendarRunway(["2027-11-26", "2027-01-01"], Date.parse("2027-06-01T16:00:00Z")); assert.deepEqual([r.ok, r.last], [true, "2027-11-26"], "the latest date counts, in any order");
+  assert.equal(calendarRunway([], NOW).ok, false);
+  // the app carries its own copy (app.html): a year added to one and not the other would split the feed's sessions from the app's
+  const html = fs.readFileSync(new URL("../app.html", import.meta.url), "utf8");
+  for (const [name, set] of [["NYSE_HOLIDAYS", NYSE_HOLIDAYS], ["NYSE_HALF_DAYS", NYSE_HALF_DAYS]]) {
+    const m = html.match(new RegExp(`const ${name} = new Set\\(\\[([^\\]]*)\\]\\)`)); assert.ok(m, `${name} lives in app.html`);
+    assert.deepEqual(m[1].match(/\d{4}-\d\d-\d\d/g).sort(), [...set].sort(), `${name}: app.html and scripts/market-clock.mjs agree`);
+  }
 });

@@ -19,7 +19,9 @@ most one small improvement from the backlog when everything is clean. Each run a
    `settle` (the pair of the session before the last open went `official` by 10:30 ET of that open; red when still provisional),
    `pair` (the newest session's call and final built from two tapes, the call written first; red on twins unless the call is marked `rebuilt`),
    `anomalies.json` (counts sane, no single symbol dominating), `hist/index.json` (coverage climbing toward the whole core list,
-   no symbol older than 7 days), `macro.json` (readings dated this month or last), `breadth.json`, `scan.json` (rows for the chain list).
+   no symbol older than 7 days), `macro.json` (readings dated this month or last), `breadth.json`, `scan.json` (rows for the chain list),
+   `calendar` (the hand-kept NYSE holiday list runs more than 90 days past today; red means add next year's dates to
+   `scripts/market-clock.mjs` and `app.html` — test/health.test.mjs keeps the two copies equal).
 4. Fix what the checks and tests reveal. Small, safe, tested changes only: no architecture rewrites, keep the single-file app,
    keep tests green, add a test for every bug fixed.
 5. When `app.html` changed: bump `KN_VERSION`, the `CACHE` name in `sw.js`, and "Personal build · vNN" in `index.html`;

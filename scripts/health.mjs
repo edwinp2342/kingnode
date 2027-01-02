@@ -2,7 +2,7 @@
 // and anyone can run them by hand.   `node scripts/health.mjs` reads the data branch over raw.githubusercontent (DATA_DIR=<local copy>
 // reads files instead) and the feed workflow through `gh run list` (NO_RUNS=1 skips it); it prints one line per check and exits 1 when
 // something is red. `assessHealth()` and `assessRuns()` are pure and tested.
-import { etNow, isTradingDay, sessionDate, sessionCloseMin, prevTradingDay } from "./market-clock.mjs";
+import { etNow, isTradingDay, sessionDate, sessionCloseMin, prevTradingDay, NYSE_HOLIDAYS, NYSE_HALF_DAYS } from "./market-clock.mjs";
 import { feedAge, feedIsStale } from "./watchdog.mjs";
 
 export const FILES = ["index.json", "quotes.json", "close-read.json", "close-reads.json", "anomalies.json", "hist/index.json", "macro.json", "breadth.json", "scan.json"];
@@ -107,6 +107,10 @@ export function assessHealth(files, now = Date.now()) {
     const rows = s.rows || {}, n = Object.keys(rows).length, list = v => Array.isArray(v) ? v : [];
     const missing = [...list(s.core), ...list(s.tierB)].filter(x => !rows[x]), extra = n - (list(s.core).length + list(s.tierB).length - missing.length);
     check("scan", n > 0 && missing.length === 0, `${n} rows · ${list(s.core).length} core + ${list(s.tierB).length} tier B${extra > 0 ? ` + ${extra} carried from earlier tier-B lists` : ""}${missing.length ? ` · MISSING ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? "…" : ""}` : ""} · at ${ymd(s.at)} (${ago(s.at, now)})`); }
+  // the NYSE calendar is a hand-kept list (scripts/market-clock.mjs, copied in app.html): past its last date every weekday is a session to
+  // the feed and the app, so next year's holidays must go in before the list runs out — red inside 90 days
+  const cal = calendarRunway([...NYSE_HOLIDAYS, ...NYSE_HALF_DAYS], now);
+  check("calendar", cal.ok, cal.note);
   return out;
 }
 
@@ -130,6 +134,11 @@ export function assessRuns(runs, idx, now = Date.now()) {
   return out;
 }
 
+// dates: the listed holiday and half-day dates (YYYY-MM-DD).   { ok, last, days, note } — ok while more than 90 days remain
+export function calendarRunway(dates, now = Date.now()) {
+  const last = [...dates].sort().at(-1), days = last ? Math.floor((Date.parse(last + "T12:00:00Z") - now) / DAY) : -1, ok = days > 90;
+  return { ok, last, days, note: last ? `NYSE holidays listed through ${last} (${days} d)${ok ? "" : " · add next year's dates to scripts/market-clock.mjs and app.html"}` : "no NYSE holidays listed" };
+}
 export function formatHealth(rows) { return rows.map(r => `${r.ok === true ? "ok  " : r.ok === false ? "RED " : "    "} ${r.name.padEnd(11)} ${r.note}`).join("\n"); }
 
 if (process.argv[1] && /health\.mjs$/.test(process.argv[1])) {
